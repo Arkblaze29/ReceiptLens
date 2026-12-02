@@ -14,4 +14,5 @@ Decisions made and bugs fixed, for the README and Devpost write-up. Newest at th
 
 ## Bugs fixed
 - **2 Dec — Parser rejections returned 500 (found by Codex, task-01 S1):** an oversize JSON body or an unsupported charset/encoding fell through to `500 INTERNAL`. Now they map to 413/415/400 via a fixed table of body-parser error types, with fixed messages; regression tests in `server/test/request-errors.test.ts`.
+- **2 Dec — Error lookup matched inherited keys (found by Codex, task-01 round 2 S2):** the parser-error table was a plain object, so an error with `type: "constructor"` matched `Object.prototype` and crashed the error handler. Now a `Map`; 8 fallback regressions in `server/test/error-handler.test.ts`.
 - **2 Dec — 404 message showed `/nope` instead of `/api/nope`:** Express strips the mount path from `req.path`; fixed with `req.baseUrl + req.path`.

@@ -8,9 +8,11 @@ Codex reviews ReceiptLens **after every completed task** (Tasks 1–11 in the pl
 2. **Shang** pastes that prompt into Codex.
 3. **Codex** reads the summary and the files it lists, then writes `task-NN-codex.md`.
 4. **Claude Code** reads the review, evaluates every finding and writes `task-NN-response.md`. It fixes what it accepted and re-verifies.
-5. Claude Code doesn't start task N+1 until the response is written, unless Shang says to skip.
+5. **Shang commits** the task together with its fixes.
+6. **Codex re-reviews the committed state**, writing `task-NN-codex-2.md`, then `-3` and so on. Claude Code answers each round in `task-NN-response-2.md` (and so on), and steps 4–6 repeat.
+7. **Task N+1 starts only after Codex's verdict is SHIP.** A FIX FIRST verdict always means another round.
 
-If a task gets a second review round, the files are `task-NN-codex-2.md` and `task-NN-response-2.md`. `NN` is two digits: `00`, `01` … `11`.
+Later rounds check that the earlier fixes really work and look for problems the fixes introduced. They don't re-raise resolved items or Shang's decisions. `NN` is two digits: `00`, `01` … `11`.
 
 ## `task-NN-summary.md` (Claude Code)
 
