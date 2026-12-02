@@ -12,6 +12,10 @@ Decisions made and bugs fixed, for the README and Devpost write-up. Newest at th
 - **2 Dec — No dotenv:** Node 24's built-in `process.loadEnvFile` reads `server/.env`.
 - **2 Dec — Toolchain (Task 1):** Node 24.18, Express 5.3, TypeScript 7.0, Vite 8.4, React 19.3, vitest 5.1. Linter: oxlint (from the official Vite template).
 
+- **2 Dec — Money parsing (Task 2):** `toCents` rejects anything it can't read exactly — `"12,30"` (European decimal) → null, not 1230; more than 2 decimals → null, never rounded; float artefacts like `0.1+0.2` → null. Accepts `S$`/`SGD`/`RM` prefixes, thousands commas, and trailing-minus discounts (`"2.00-"`).
+- **2 Dec — Category suggestion (Task 2):** whole-word keyword matching, merchant first then items. Substring matching wrongly turned "Community Centre" into Health ("unity").
+- **2 Dec — Totals check (Task 2):** service charge, discounts and rounding are signed line items; GST-inclusive and GST-exclusive receipts both reconcile; no tolerance — off by 1 cent is a mismatch.
+
 ## Bugs fixed
 - **2 Dec — Parser rejections returned 500 (found by Codex, task-01 S1):** an oversize JSON body or an unsupported charset/encoding fell through to `500 INTERNAL`. Now they map to 413/415/400 via a fixed table of body-parser error types, with fixed messages; regression tests in `server/test/request-errors.test.ts`.
 - **2 Dec — Error lookup matched inherited keys (found by Codex, task-01 round 2 S2):** the parser-error table was a plain object, so an error with `type: "constructor"` matched `Object.prototype` and crashed the error handler. Now a `Map`; 8 fallback regressions in `server/test/error-handler.test.ts`.

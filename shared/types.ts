@@ -1,4 +1,33 @@
+// Types shared by client and server. Money is always integer cents.
+export type { Category } from "./categories.js";
+
 /** Every API error response has this shape. */
 export interface ApiError {
   error: { code: string; message: string };
+}
+
+/**
+ * One receipt line. Printed adjustments (service charge, discounts, rounding) are line items too,
+ * signed (discounts/rounding-down negative). Subtotal, tax and total lines are never items.
+ */
+export interface LineItem {
+  name: string | null;
+  quantity: number | null;
+  unitPriceCents: number | null;
+  totalCents: number | null;
+}
+
+/** Result of reconciling line items against the printed total. Never applies a tolerance. */
+export interface TotalsCheck {
+  itemsSumCents: number;
+  totalCents: number | null;
+  status: "match" | "mismatch" | "unknown";
+  /** Which comparison decided the status: items alone, or items + printed tax. */
+  basis: "items" | "items+tax" | null;
+  /** total − items − (tax if basis is items+tax); null when status is unknown. */
+  diffCents: number | null;
+  /** Informational only: null without a printed subtotal. Never changes `status`. */
+  subtotalMatches: boolean | null;
+  /** Human-readable explanation for the verify screen. */
+  note: string;
 }
