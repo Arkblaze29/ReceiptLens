@@ -1,0 +1,24 @@
+# Dependencies and build output
+node_modules/
+dist/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Live data and uploaded images (data/seed.json stays tracked)
+data/receipts.json
+data/receipts.json.tmp
+uploads/
+
+# Local agent files and briefs (Shang's decision, 2 Dec 2026)
+CLAUDE.md
+AGENTS.md
+HANDOFF.md
+.codex/
+AI OpenBuild - *.md
+
+# OS / editor
+.DS_Store
+Thumbs.db
