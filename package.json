@@ -1,0 +1,12 @@
+{
+  "name": "receiptlens",
+  "private": true,
+  "description": "Receipt scanner budget tracker — AI OpenBuild hackathon",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "install:all": "npm --prefix server ci && npm --prefix client ci",
+    "build": "npm --prefix client run build && npm --prefix server run build",
+    "start": "node server/dist/server/src/index.js",
+    "test": "npm --prefix server test"
+  }
+}
