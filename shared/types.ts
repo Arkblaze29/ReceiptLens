@@ -26,7 +26,7 @@ export interface TotalsCheck {
   basis: "items" | "items+tax" | null;
   /** total − items − (tax if basis is items+tax); null when status is unknown. */
   diffCents: number | null;
-  /** Informational only: null without a printed subtotal. Never changes `status`. */
+  /** Informational only: null without a printed subtotal or when any item total is unknown. Never changes `status`. */
   subtotalMatches: boolean | null;
   /** Human-readable explanation for the verify screen. */
   note: string;

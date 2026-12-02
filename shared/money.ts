@@ -2,7 +2,9 @@
 
 const PLAIN = /^\d+(\.\d{1,2})?$/;
 const GROUPED = /^\d{1,3}(,\d{3})+(\.\d{1,2})?$/; // strict thousands grouping, e.g. 1,234.50
-const CURRENCY_PREFIX = /^(?:[A-Za-z]{1,3}\s*)?\$?\s*/; // "S$", "$", "SGD ", "RM"
+// Only recognised notation is stripped: optional SGD/MYR/RM code, then optional S$ or $ (case-insensitive).
+// Anything else (e.g. "e3", "abc12.30", "US$5") stays and fails validation → null (review task-02 S1).
+const CURRENCY_PREFIX = /^(?:(?:SGD|MYR|RM)\s*)?(?:S\$|\$)?\s*/i;
 const MAX_WHOLE_DIGITS = 13; // keeps whole*100 well inside Number.MAX_SAFE_INTEGER
 
 /**

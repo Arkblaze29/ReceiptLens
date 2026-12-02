@@ -4,11 +4,11 @@ Codex reviews ReceiptLens **after every completed task** (Tasks 1–11 in the pl
 
 ## The cycle (one per task)
 
-1. **Claude Code** finishes task N and writes `task-NN-summary.md` (see the template below). Then it gives Shang a ready-to-paste prompt for Codex.
-2. **Shang** pastes that prompt into Codex.
-3. **Codex** reads the summary and the files it lists, then writes `task-NN-codex.md`.
+1. **Claude Code** finishes task N and writes `task-NN-summary.md` (see the template below). Then it gives Shang the commit commands and a ready-to-paste prompt for Codex.
+2. **Shang commits the task**, then pastes the prompt into Codex.
+3. **Codex** reviews the **committed** task (`git show HEAD`), reading the summary and the files it lists, then writes `task-NN-codex.md`.
 4. **Claude Code** reads the review, evaluates every finding and writes `task-NN-response.md`. It fixes what it accepted and re-verifies.
-5. **Shang commits** the task together with its fixes.
+5. **Shang commits** the fixes and the response.
 6. **Codex re-reviews the committed state**, writing `task-NN-codex-2.md`, then `-3` and so on. Claude Code answers each round in `task-NN-response-2.md` (and so on), and steps 4–6 repeat.
 7. **Task N+1 starts only after Codex's verdict is SHIP.** A FIX FIRST verdict always means another round.
 

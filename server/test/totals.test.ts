@@ -78,3 +78,52 @@ describe("checkTotals", () => {
     expect(checkTotals([item(1000)], null, null, 1001)).toMatchObject({ status: "mismatch", diffCents: 1 });
   });
 });
+
+// Review task-02 S2: aggregate arithmetic must be exact; an unsafe intermediate must never produce a false match.
+describe("checkTotals exact arithmetic", () => {
+  const M = 999_999_999_999_999; // toCents("9999999999999.99"): safe on its own
+  const big = [...Array(11).fill(M), ...Array(11).fill(-M), 100];
+
+  it("Codex counterexample: large lines that cancel still sum exactly (100), so total 98 is a mismatch", () => {
+    const r = checkTotals(big.map((c) => item(c)), null, null, 98);
+    expect(r).toMatchObject({ status: "mismatch", itemsSumCents: 100, diffCents: -2 });
+  });
+
+  it("result does not depend on line order", () => {
+    const orders = [big, [...big].reverse(), [100, ...big.slice(0, 22).sort((a, b) => a - b)]];
+    for (const order of orders) {
+      expect(checkTotals(order.map((c) => item(c)), null, null, 100)).toMatchObject({
+        status: "match",
+        itemsSumCents: 100,
+      });
+    }
+  });
+
+  it("items sum beyond the safe range → unknown, never match", () => {
+    const r = checkTotals([item(Number.MAX_SAFE_INTEGER), item(1)], null, null, Number.MAX_SAFE_INTEGER);
+    expect(r.status).toBe("unknown");
+    expect(r.note).toMatch(/too large/i);
+  });
+
+  it("items + tax beyond the safe range → unknown, never match", () => {
+    // items ≠ total, so the items+tax comparison is reached, and items + tax exceeds the safe range.
+    const r = checkTotals([item(Number.MAX_SAFE_INTEGER)], null, 1, Number.MAX_SAFE_INTEGER - 1);
+    expect(r.status).toBe("unknown");
+  });
+
+  it("difference beyond the safe range → unknown", () => {
+    const r = checkTotals([item(-Number.MAX_SAFE_INTEGER)], null, null, Number.MAX_SAFE_INTEGER);
+    expect(r.status).toBe("unknown");
+  });
+
+  it("a non-integer or unsafe input amount → unknown (never rounded into a match)", () => {
+    expect(checkTotals([item(12.5)], null, null, 12.5).status).toBe("unknown");
+    expect(checkTotals([item(1000)], null, 0.5, 1000.5).status).toBe("unknown");
+    expect(checkTotals([item(2 ** 53)], null, null, 2 ** 53).status).toBe("unknown");
+  });
+
+  it("exactly at the safe boundary still works", () => {
+    const r = checkTotals([item(Number.MAX_SAFE_INTEGER - 1), item(1)], null, null, Number.MAX_SAFE_INTEGER);
+    expect(r).toMatchObject({ status: "match", itemsSumCents: Number.MAX_SAFE_INTEGER });
+  });
+});

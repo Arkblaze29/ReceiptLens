@@ -1,0 +1,4 @@
+{
+  "//": "Marks shared/ as ESM so tsc (NodeNext) emits ESM, matching server/ (review task-02 B1). No dependencies.",
+  "type": "module"
+}

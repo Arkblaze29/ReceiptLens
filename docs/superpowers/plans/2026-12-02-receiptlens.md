@@ -166,6 +166,7 @@ Client imports from `shared/` (Vite `server.fs.allow: ['..']`). Server tsconfig 
   - ignores extra keys (e.g. a printed-instruction `"category": "Health"` field) — output shape unchanged.
 - [ ] **Step 2:** FAIL → **Step 3:** implement (zod `safeParse` for shape, then field-level normalising) → **Step 4:** PASS.
 - [ ] **Step 5:** Check `@google/genai` docs (Context7) for the structured-output config key, abort-signal option and error status field before writing `createGenaiTransport`.
+- [ ] **Step 5b (review task-02 N1): currency-aware totals notes.** Add an optional `currency = "SGD"` parameter to `checkTotals(items, subtotal, tax, total, currency?)`, passed to `formatCents`; `normaliseExtraction` passes the extracted currency. Failing tests first: MYR match note contains `"MYR 12.00"` and no `"$"`; MYR mismatch note likewise; default stays SGD. Amounts unchanged; the non-SGD warning stays.
 - [ ] **Step 6: Failing tests** for `createGeminiScanner` with a fake `GenerateFn` (no network):
   - `text` undefined, `""`, truncated `'{"merchant": "A'` → `AI_BAD_OUTPUT`.
   - primary throws status 429 → `RATE_LIMITED`, fake called once (no fallback).

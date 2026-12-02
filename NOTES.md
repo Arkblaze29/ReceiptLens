@@ -17,6 +17,9 @@ Decisions made and bugs fixed, for the README and Devpost write-up. Newest at th
 - **2 Dec — Totals check (Task 2):** service charge, discounts and rounding are signed line items; GST-inclusive and GST-exclusive receipts both reconcile; no tolerance — off by 1 cent is a mismatch.
 
 ## Bugs fixed
+- **2 Dec — Built shared code couldn't run in Node (found by Codex, task-02 B1):** `shared/` compiled as CommonJS but ran under the server's ESM package scope (`exports is not defined`). Tests and Vite didn't catch it because they run TypeScript source. Fixed with `shared/package.json` (`"type": "module"`); every server build now runs a plain-Node smoke check of `dist/`.
+- **2 Dec — Letters silently stripped from amounts (task-02 S1):** `toCents("abc12.30")` returned 1230. Now only `SGD`/`MYR`/`RM` and `S$`/`$` are recognised.
+- **2 Dec — Totals could falsely match on huge amounts (task-02 S2):** large lines that cancel out overflowed float precision mid-sum. `checkTotals` now sums exactly with BigInt and returns "unknown" for anything outside the safe range.
 - **2 Dec — Parser rejections returned 500 (found by Codex, task-01 S1):** an oversize JSON body or an unsupported charset/encoding fell through to `500 INTERNAL`. Now they map to 413/415/400 via a fixed table of body-parser error types, with fixed messages; regression tests in `server/test/request-errors.test.ts`.
 - **2 Dec — Error lookup matched inherited keys (found by Codex, task-01 round 2 S2):** the parser-error table was a plain object, so an error with `type: "constructor"` matched `Object.prototype` and crashed the error handler. Now a `Map`; 8 fallback regressions in `server/test/error-handler.test.ts`.
 - **2 Dec — 404 message showed `/nope` instead of `/api/nope`:** Express strips the mount path from `req.path`; fixed with `req.baseUrl + req.path`.

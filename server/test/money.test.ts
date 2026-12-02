@@ -49,6 +49,31 @@ describe("toCents", () => {
   it("rejects amounts beyond safe integer cents", () => {
     expect(toCents("99999999999999999.00")).toBeNull();
   });
+
+  // Review task-02 S1: only recognised currency notation is stripped, never arbitrary letters.
+  it.each([["e3"], ["abc12.30"], ["NaN1.00"], ["x5"], ["US$5"], ["USD 5.00"], ["S 5"]])(
+    "unrecognised prefix %j → null",
+    (input) => {
+      expect(toCents(input)).toBeNull();
+    },
+  );
+
+  it.each([
+    ["RM12.30", 1230],
+    ["MYR 12.30", 1230],
+    ["sgd12.30", 1230],
+    ["s$12.30", 1230],
+    ["-S$2.00", -200],
+  ] as const)("recognised prefix %j → %d", (input, expected) => {
+    expect(toCents(input)).toBe(expected);
+  });
+});
+
+describe("form parsers reject unrecognised prefixes (review task-02 S1)", () => {
+  it.each([["e3"], ["abc12.30"], ["NaN1.00"]])("%j is an error in both parsers", (s) => {
+    expect(parseMoneyInput(s).ok).toBe(false);
+    expect(parseOptionalMoneyInput(s).ok).toBe(false);
+  });
 });
 
 describe("parseMoneyInput (required fields)", () => {
