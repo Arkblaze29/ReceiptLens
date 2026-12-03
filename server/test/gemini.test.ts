@@ -125,10 +125,63 @@ describe("normaliseExtraction", () => {
     expect(r.warnings).toContain("Currency not shown — assumed SGD");
   });
 
-  it("currency not an ISO code (e.g. 'S$') → SGD with a warning", () => {
-    const r = normaliseExtraction({ ...validRaw(), currency: "S$" }, TODAY);
+  it("blank currency string → SGD with the 'not shown' warning", () => {
+    const r = normaliseExtraction({ ...validRaw(), currency: "   " }, TODAY);
     expect(r.extraction.currency).toBe("SGD");
-    expect(r.warnings).toContain("Currency not recognised — assumed SGD");
+    expect(r.warnings).toEqual(["Currency not shown — assumed SGD"]);
+  });
+
+  // Review task-03 S1: a present foreign currency must never be relabelled SGD.
+  it("'RM' → MYR, never SGD: non-SGD warning kept, totals note in MYR (task-03 S1 repro)", () => {
+    const raw = { ...validRaw(), currency: "RM", items: [{ name: "Nasi lemak", total: "RM12.00" }], subtotal: null, total: "RM12.00" };
+    const r = normaliseExtraction(raw, TODAY);
+    expect(r.extraction.currency).toBe("MYR");
+    expect(r.extraction.totalCents).toBe(1200);
+    expect(r.warnings).toContain("Non-SGD receipt (MYR) — amounts not converted");
+    expect(r.warnings.join(" ")).not.toMatch(/assumed SGD/);
+    expect(r.totalsCheck.note).toContain("MYR 12.00");
+    expect(r.totalsCheck.note).not.toContain("$");
+  });
+
+  it.each(["rm", " Rm ", "MYR", "myr"])("currency %j → MYR", (currency) => {
+    const r = normaliseExtraction({ ...validRaw(), currency }, TODAY);
+    expect(r.extraction.currency).toBe("MYR");
+    expect(r.warnings).toContain("Non-SGD receipt (MYR) — amounts not converted");
+  });
+
+  it.each(["S$", "s$", "SG$", "SGD", "sgd"])("currency %j → SGD with no warning", (currency) => {
+    const r = normaliseExtraction({ ...validRaw(), currency }, TODAY);
+    expect(r.extraction.currency).toBe("SGD");
+    expect(r.warnings).toEqual([]);
+  });
+
+  // Shang, 3 Dec: when the currency is present but unclear, the user picks it on the verify form.
+  // It is never forced to SGD, and the rest of the scan is kept.
+  it.each(["$", "US$", "RM$", "Ringgit", "€", "12", "SGD/MYR", "S", "SGDX"])(
+    "unclear currency %j → null (user picks), warning, never SGD, rest of the scan kept",
+    (currency) => {
+      const r = normaliseExtraction({ ...validRaw(), currency }, TODAY);
+      expect(r.extraction.currency).toBeNull();
+      expect(r.warnings).toEqual([`Currency unclear ("${currency}") — choose it before saving`]);
+      const clean = normaliseExtraction(validRaw(), TODAY);
+      expect({ ...r.extraction, currency: "SGD" }).toEqual(clean.extraction);
+      expect(r.totalsCheck.status).toBe("match");
+      expect(r.totalsCheck.note).toContain("9.00");
+      expect(r.totalsCheck.note).not.toMatch(/\$|SGD|null/);
+      expect(r.unreadable).toBe(false);
+    },
+  );
+
+  it("unclear currency text in the warning is capped", () => {
+    const r = normaliseExtraction({ ...validRaw(), currency: "X".repeat(500) }, TODAY);
+    expect(r.extraction.currency).toBeNull();
+    expect(r.warnings[0]!.length).toBeLessThan(80);
+  });
+
+  it("other three-letter codes are kept and flagged as non-SGD", () => {
+    const r = normaliseExtraction({ ...validRaw(), currency: "usd" }, TODAY);
+    expect(r.extraction.currency).toBe("USD");
+    expect(r.warnings).toContain("Non-SGD receipt (USD) — amounts not converted");
   });
 
   it("readable: false with an issue → unreadable", () => {
@@ -344,6 +397,29 @@ describe("createGeminiScanner", () => {
     );
     expect(signals).toHaveLength(2);
     expect(signals[1]!.aborted).toBe(true);
+  });
+
+  // Pinned from Codex's task-03 probes (review focus 2): the transport rejecting *because* of the abort
+  // must still read as a timeout, and must not trigger the fallback.
+  it("transport rejects with AbortError as the deadline fires → AI_TIMEOUT", async () => {
+    const generate: GenerateFn = ({ signal }) =>
+      new Promise((_, reject) =>
+        signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))),
+      );
+    expect(await scanErrorCode(createGeminiScanner(generate, { timeoutMs: 50 })(IMAGE, "image/png"))).toBe(
+      "AI_TIMEOUT",
+    );
+  });
+
+  it("transport rejects with 503 as the deadline fires → AI_TIMEOUT, no fallback", async () => {
+    const generate = vi.fn<GenerateFn>(
+      ({ signal }) =>
+        new Promise((_, reject) => signal.addEventListener("abort", () => reject(statusError(503)))),
+    );
+    expect(await scanErrorCode(createGeminiScanner(generate, { timeoutMs: 50 })(IMAGE, "image/png"))).toBe(
+      "AI_TIMEOUT",
+    );
+    expect(generate).toHaveBeenCalledTimes(1);
   });
 
   it("never logs the model's text or error message", async () => {

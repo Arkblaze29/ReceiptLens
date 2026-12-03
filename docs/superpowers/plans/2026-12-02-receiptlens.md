@@ -21,6 +21,7 @@
 - Codex task-00 findings S1–S5, N1–N2 all accepted and folded into this plan (see `review/task-00-response.md`).
 - Shang confirmed Devpost eligibility (2 Dec). `AGENTS.md` per-milestone naming left as is by Shang's choice; `review/README.md` per-task naming is what's used.
 - No `git commit`/`push` without Shang's OK, even at milestones.
+- Unclear currency (Shang, 3 Dec, from review task-03 S1): if Gemini shows a currency the server can't map clearly (anything but a three-letter code, `RM` → MYR, or `S$`/`SG$` → SGD), `Extraction.currency` is `null` with a warning and the user picks it on the verify form; it is never forced to SGD. A *missing* currency still defaults to SGD with a warning. Saved receipts still require a currency.
 - Codex reviews **every task**, not just milestones. After each task: write `review/task-NN-summary.md`, give Shang the Codex prompt, then answer the review in `review/task-NN-response.md` before starting the next task (protocol: `review/README.md`). The "Stop: report Mn" lines below still apply, as milestone check-ins with Shang.
 
 ## Global Constraints

@@ -264,6 +264,33 @@ function isRealDate(s: string): boolean {
   return date.getUTCFullYear() === y && date.getUTCMonth() === m! - 1 && date.getUTCDate() === d;
 }
 
+/** Printed notations that name a currency unambiguously. Matched after trimming and upper-casing. */
+const CURRENCY_ALIASES = new Map([
+  ["RM", "MYR"],
+  ["S$", "SGD"],
+  ["SG$", "SGD"],
+]);
+
+/**
+ * Review task-03 S1: a currency that is present is never relabelled SGD.
+ * Missing/blank → SGD (the agreed default) with a warning; a three-letter code → kept; a known
+ * alias (RM, S$) → its code; anything else, including a bare "$" → null with a warning, and the user
+ * picks the currency on the verify form before saving (Shang, 3 Dec). The rest of the scan is kept.
+ */
+function normaliseCurrency(raw: string | null | undefined, warnings: string[]): string | null {
+  const value = text(raw)?.toUpperCase() ?? null;
+  if (value === null) {
+    warnings.push("Currency not shown — assumed SGD");
+    return "SGD";
+  }
+  if (/^[A-Z]{3}$/.test(value)) return value;
+  const alias = CURRENCY_ALIASES.get(value);
+  if (alias) return alias;
+  const shown = text(raw)!.slice(0, 20);
+  warnings.push(`Currency unclear ("${shown}") — choose it before saving`);
+  return null;
+}
+
 function quantity(v: number | string | null | undefined): number | null {
   const n = typeof v === "string" && /^\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : v;
   return typeof n === "number" && Number.isFinite(n) && n > 0 ? n : null;
@@ -294,12 +321,8 @@ export function normaliseExtraction(raw: unknown, today: string): NormalisedScan
     warnings.push("Date is in the future");
   }
 
-  const code = text(r.currency)?.toUpperCase() ?? null;
-  let currency = "SGD";
-  if (code === null) warnings.push("Currency not shown — assumed SGD");
-  else if (!/^[A-Z]{3}$/.test(code)) warnings.push("Currency not recognised — assumed SGD");
-  else currency = code;
-  if (currency !== "SGD") warnings.push(`Non-SGD receipt (${currency}) — amounts not converted`);
+  const currency = normaliseCurrency(r.currency, warnings);
+  if (currency !== null && currency !== "SGD") warnings.push(`Non-SGD receipt (${currency}) — amounts not converted`);
 
   const items: LineItem[] = (r.items ?? []).map((item, i) => {
     const name = text(item.name);

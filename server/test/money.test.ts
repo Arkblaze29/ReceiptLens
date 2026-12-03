@@ -117,4 +117,8 @@ describe("formatCents", () => {
     expect(formatCents(1234, "MYR")).toBe("MYR 12.34");
     expect(formatCents(-50, "MYR")).toBe("-MYR 0.50");
   });
+  it("unknown currency (null) shows the bare amount, no symbol", () => {
+    expect(formatCents(1234, null)).toBe("12.34");
+    expect(formatCents(-123450, null)).toBe("-1,234.50");
+  });
 });

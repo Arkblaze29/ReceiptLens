@@ -53,12 +53,12 @@ export function parseOptionalMoneyInput(s: string): OptionalMoneyInputResult {
   return parseMoneyInput(s);
 }
 
-/** Display only: 1234 → "$12.34" (SGD), "MYR 12.34" for other currencies. */
-export function formatCents(cents: number, currency = "SGD"): string {
+/** Display only: 1234 → "$12.34" (SGD), "MYR 12.34" for other currencies, "12.34" when the currency is unknown (null). */
+export function formatCents(cents: number, currency: string | null = "SGD"): string {
   const sign = cents < 0 ? "-" : "";
   const abs = Math.abs(cents);
   const dollars = String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const rest = String(abs % 100).padStart(2, "0");
-  const prefix = currency === "SGD" ? "$" : `${currency} `;
+  const prefix = currency === null ? "" : currency === "SGD" ? "$" : `${currency} `;
   return `${sign}${prefix}${dollars}.${rest}`;
 }

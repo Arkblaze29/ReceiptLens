@@ -37,8 +37,11 @@ export interface Extraction {
   merchant: string | null;
   /** YYYY-MM-DD, or null if missing or not a real date. */
   date: string | null;
-  /** ISO 4217 code; "SGD" when not shown. Non-SGD amounts are never converted. */
-  currency: string;
+  /**
+   * ISO 4217 code; "SGD" when the receipt doesn't show one. null when a currency is shown but unclear:
+   * the user must pick it on the verify form before saving (Shang, 3 Dec). Amounts are never converted.
+   */
+  currency: string | null;
   items: LineItem[];
   subtotalCents: number | null;
   taxCents: number | null;

@@ -160,3 +160,15 @@ describe("checkTotals currency in notes (review task-02 N1)", () => {
     expect(checkTotals([item(1200)], null, null, 1200, "SGD").note).toContain("$12.00");
   });
 });
+
+describe("checkTotals with an unknown currency (user still has to pick it)", () => {
+  it("notes show bare amounts, never $ or SGD", () => {
+    const match = checkTotals([item(1200)], null, null, 1200, null);
+    expect(match.note).toContain("12.00");
+    expect(match.note).not.toMatch(/\$|SGD|null/);
+    const mismatch = checkTotals([item(1000)], null, 90, 1200, null);
+    expect(mismatch).toMatchObject({ status: "mismatch", diffCents: 110 });
+    expect(mismatch.note).toContain("10.90");
+    expect(mismatch.note).not.toMatch(/\$|SGD|null/);
+  });
+});
