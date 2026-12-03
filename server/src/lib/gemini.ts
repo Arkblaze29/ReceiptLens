@@ -254,14 +254,27 @@ function text(v: string | null | undefined): string | null {
   return t ? t.slice(0, MAX_TEXT) : null;
 }
 
+const DIGIT = /\p{Nd}/u;
+const DIGITS = /\p{Nd}/gu;
+const MASK_ONLY = /^[*•#xX-]*$/;
+const TWO_MASKS = /[*•#xX]{2}/;
+
 /**
  * The payment method keeps the type only (VISA, NETS, Cash): every card number, masked or partial
  * ("VISA ****1234", "MASTER 6231", "XXXX-XXXX-1005"), is removed. Shang, 3 Dec: never save personal details.
+ * Digits of any script are removed (Codex task-05 S2). Then each whitespace-separated word that is left with
+ * only mask characters and dashes is dropped, if it held a digit or is a mask ("****", "XXXX-").
+ * Every step is a single pass with no nested repetition, so the work is linear in the input (Codex task-05 S4).
  */
-const stripCardDigits = (s: string) =>
-  s
-    .replace(/(?:[*•#xX]{2,}[\s-]*)*\p{Nd}(?:[\s-]?[\p{Nd}*•#])*/gu, "") // any script's digits (Codex task-05 S2)
-    .replace(/\s{2,}/g, " ");
+function stripCardDigits(s: string): string {
+  const kept: string[] = [];
+  for (const word of s.split(/\s+/)) {
+    const rest = word.replace(DIGITS, "");
+    const isCardPart = MASK_ONLY.test(rest) && (DIGIT.test(word) || TWO_MASKS.test(rest));
+    if (!isCardPart) kept.push(rest);
+  }
+  return kept.join(" ");
+}
 
 const PCT = String.raw`\d+(?:\.\d+)?\s*%`;
 const SUBTOTAL = String.raw`sub[\s-]*to?ta?l`; // Subtotal, Sub-Total, Sub Total, SUBTTL
