@@ -86,7 +86,8 @@ export function materialiseSeedDate(when: SeedDate, today: string): string {
 
 const sortKey = (r: Receipt) => r.date ?? singaporeToday(new Date(r.createdAt));
 
-function newestFirst(a: Receipt, b: Receipt): number {
+/** Newest first: by date (or the Singapore date of createdAt), then by createdAt. Shared with stats. */
+export function newestFirst(a: Receipt, b: Receipt): number {
   const byDate = sortKey(b).localeCompare(sortKey(a));
   return byDate !== 0 ? byDate : b.createdAt.localeCompare(a.createdAt);
 }

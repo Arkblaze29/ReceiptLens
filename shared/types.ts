@@ -80,3 +80,24 @@ export interface Receipt extends Omit<Extraction, "currency"> {
 
 /** What the client sends to create or update a receipt. */
 export type ReceiptInput = Omit<Receipt, "id" | "createdAt">;
+
+export type StatsRange = "this-month" | "last-month" | "all";
+
+/**
+ * Spending summary for GET /api/stats. Months are Singapore calendar months, by `date` or else `createdAt`.
+ * Every receipt in range is exactly one of: summed (SGD with a total), `excludedNonSgd`, or `missingTotal`
+ * (SGD with no total). `count` and `recent` include all three; the sums include only the first.
+ */
+export interface Stats {
+  range: StatsRange;
+  totalCents: number;
+  count: number;
+  /** High to low; categories adding up to zero are left out. */
+  byCategory: { category: Category; totalCents: number }[];
+  /** Top 5 by total; grouped ignoring case and spacing; receipts with no merchant are left out. */
+  topMerchants: { merchant: string; totalCents: number; count: number }[];
+  /** The 5 newest receipts in range. */
+  recent: Receipt[];
+  excludedNonSgd: number;
+  missingTotal: number;
+}

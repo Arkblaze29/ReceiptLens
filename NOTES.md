@@ -23,6 +23,7 @@ Decisions made and bugs fixed, for the README and Devpost write-up. Newest at th
 - **3 Dec — One image, one receipt (Task 6):** saving a receipt with an image already attached to another receipt answers 409 `IMAGE_IN_USE`, so deleting one receipt can never remove another's image.
 - **3 Dec — No card digits on save either (Task 6):** the payment-method filter also runs on what the user types in the verify or edit form, not just on scans.
 - **3 Dec — Seed dates (Task 6):** the seed stores "day N of this month / last month"; the store turns that into real Singapore dates on first load and on reset, never after today, so "this month" always has data.
+- **3 Dec — Stats buckets (Task 7):** every receipt in the chosen month is exactly one of: counted in the spending totals (SGD with a total), "not in SGD", or "no total". Nothing is converted, guessed or counted twice. Months are Singapore calendar months; sums are exact and never rounded.
 
 ## Bugs fixed
 - **2 Dec — Built shared code couldn't run in Node (found by Codex, task-02 B1):** `shared/` compiled as CommonJS but ran under the server's ESM package scope (`exports is not defined`). Tests and Vite didn't catch it because they run TypeScript source. Fixed with `shared/package.json` (`"type": "module"`); every server build now runs a plain-Node smoke check of `dist/`.

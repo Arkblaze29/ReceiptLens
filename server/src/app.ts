@@ -18,6 +18,8 @@ export interface AppDeps {
   store: Store;
   /** Tests only: the image lock and file operations, to force exact interleavings. */
   receiptHooks?: ReceiptHooks;
+  /** The clock for /api/stats months; tests fix it. */
+  now?: () => Date;
   // Task 10 adds clientDist.
 }
 

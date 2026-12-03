@@ -5,7 +5,8 @@ import { createLock, type Lock } from "../lib/lock.js";
 import { ImageInUseError, type Store } from "../lib/store.js";
 import { IMAGE_ID_RE, imagePath } from "../lib/upload.js";
 import { parseReceiptInput } from "../lib/validate.js";
-import type { ReceiptInput } from "../../../shared/types.js";
+import { computeStats, STATS_RANGES } from "../lib/stats.js";
+import type { ReceiptInput, StatsRange } from "../../../shared/types.js";
 
 const notFound = () => new HttpError(404, "NOT_FOUND", "No receipt with that id.");
 const NO_IMAGE = () => new HttpError(404, "NOT_FOUND", "No image with that id.");
@@ -49,7 +50,12 @@ const nodeImageFiles: ImageFiles = {
  * Receipts CRUD, images and the demo reset. Mounted after express.json.
  * Validation failures are 400 VALIDATION_ERROR with "<field>: <problem>" from the first issue.
  */
-export function receiptsRouter(deps: { store: Store; uploadsDir: string; receiptHooks?: ReceiptHooks }): Router {
+export function receiptsRouter(deps: {
+  store: Store;
+  uploadsDir: string;
+  receiptHooks?: ReceiptHooks;
+  now?: () => Date;
+}): Router {
   const { store, uploadsDir } = deps;
   const files: ImageFiles = { ...nodeImageFiles, ...deps.receiptHooks?.files };
   /**
@@ -86,6 +92,15 @@ export function receiptsRouter(deps: { store: Store; uploadsDir: string; receipt
       throw e;
     }
   }
+
+  /** GET /api/stats?range=this-month|last-month|all (exactly one, exact spelling). */
+  router.get("/stats", async (req, res) => {
+    const range = req.query.range;
+    if (typeof range !== "string" || !(STATS_RANGES as readonly string[]).includes(range)) {
+      throw new HttpError(400, "VALIDATION_ERROR", `range: must be one of ${STATS_RANGES.join(", ")}`);
+    }
+    res.json(computeStats(await store.list(), range as StatsRange, (deps.now ?? (() => new Date()))()));
+  });
 
   router.get("/receipts", async (_req, res) => {
     res.json(await store.list());
