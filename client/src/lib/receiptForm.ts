@@ -123,7 +123,8 @@ export function checkDraft(d: ReceiptDraft): DraftCheck {
     let quantity: number | null = null
     if (it.quantity.trim() !== '') {
       const q = /^\d+(\.\d+)?$/.test(it.quantity.trim()) ? Number(it.quantity) : NaN
-      if (!(q > 0)) errors[`items.${i}.quantity`] = 'Enter a number above 0'
+      // Finite too: 400 nines parse to Infinity, which JSON would silently send as null.
+      if (!(Number.isFinite(q) && q > 0)) errors[`items.${i}.quantity`] = 'Enter a number above 0'
       else quantity = q
     }
     const unitPriceCents = optionalMoney(`items.${i}.unitPrice`, it.unitPrice)

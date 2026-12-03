@@ -186,3 +186,21 @@ describe("groupWarnings", () => {
     expect(groupWarnings([])).toEqual([]);
   });
 });
+
+describe("quantity overflow (review task-08 S2)", () => {
+  const withQty = (quantity: string): ReceiptDraft => ({
+    ...emptyDraft(),
+    items: [{ ...blankItem(), quantity, total: "1.00" }],
+  });
+
+  it("a quantity too large to be a finite number is marked and blocks Save", () => {
+    const c = checkDraft(withQty("9".repeat(400)));
+    expect(c.errors["items.0.quantity"]).toBe("Enter a number above 0");
+    expect(c.input).toBeNull();
+  });
+
+  it("valid fractional and blank quantities still pass", () => {
+    expect(checkDraft(withQty("0.5")).input?.items[0].quantity).toBe(0.5);
+    expect(checkDraft(withQty("")).input?.items[0].quantity).toBeNull();
+  });
+});

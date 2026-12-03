@@ -5,6 +5,7 @@ import { DemoNotice } from './components/DemoNotice'
 import { ReceiptForm } from './components/ReceiptForm'
 import { Upload } from './components/Upload'
 import { api, ApiFailure } from './lib/api'
+import { createLatest, runLatest } from './lib/latest'
 import { draftFromScan, emptyDraft } from './lib/receiptForm'
 
 type View =
@@ -17,6 +18,12 @@ type View =
 
 export default function App() {
   const [view, setView] = useState<View>({ name: 'start' })
+  // Only the newest scan or save may change the screen; navigating makes pending ones stale (review task-08 S1).
+  const [latest] = useState(createLatest)
+  const go = (next: View) => {
+    latest.invalidate()
+    setView(next)
+  }
   // One local preview URL at a time: the previous one is released when another photo is chosen.
   const localPreview = useRef<{ file: File; url: string } | null>(null)
   const previewOf = (f: File) => {
@@ -27,34 +34,38 @@ export default function App() {
     return localPreview.current.url
   }
 
-  const scan = async (f: File) => {
+  const scan = (f: File) => {
     const preview = previewOf(f)
     setView({ name: 'scanning', file: f, preview })
-    try {
-      const result = await api.scan(f)
-      setView({ name: 'verify', scan: result, preview: api.imageUrl(result.imageId) })
-    } catch (e) {
-      const message = e instanceof ApiFailure ? e.message : 'Scanning failed. Try again.'
-      setView({ name: 'failed', file: f, preview, message })
-    }
+    return runLatest(
+      latest,
+      () => api.scan(f),
+      (result) => setView({ name: 'verify', scan: result, preview: api.imageUrl(result.imageId) }),
+      (e) => {
+        const message = e instanceof ApiFailure ? e.message : 'Scanning failed. Try again.'
+        setView({ name: 'failed', file: f, preview, message })
+      },
+    )
   }
 
+  // A save error is thrown back to the form, which shows it; success moves on only if the user is still here.
   const saved = async (input: Parameters<typeof api.createReceipt>[0]) => {
+    const token = latest.begin()
     const receipt = await api.createReceipt(input)
-    setView({ name: 'saved', receipt })
+    if (latest.isCurrent(token)) setView({ name: 'saved', receipt })
   }
 
   return (
     <div className="app">
       <header className="masthead">
-        <button type="button" className="masthead__name" onClick={() => setView({ name: 'start' })}>
+        <button type="button" className="masthead__name" onClick={() => go({ name: 'start' })}>
           ReceiptLens
         </button>
       </header>
       <DemoNotice />
 
       <main>
-        {view.name === 'start' && <Upload onFile={scan} onManual={() => setView({ name: 'manual' })} />}
+        {view.name === 'start' && <Upload onFile={scan} onManual={() => go({ name: 'manual' })} />}
 
         {(view.name === 'scanning' || view.name === 'failed') && (
           <section className="scanning">
@@ -71,7 +82,7 @@ export default function App() {
                   <button type="button" className="btn btn--primary" onClick={() => void scan(view.file)}>
                     Try again
                   </button>
-                  <button type="button" className="btn" onClick={() => setView({ name: 'manual' })}>
+                  <button type="button" className="btn" onClick={() => go({ name: 'manual' })}>
                     Enter manually
                   </button>
                 </div>
@@ -89,7 +100,7 @@ export default function App() {
               photoUrl={view.preview}
               submitLabel="Save receipt"
               onSave={saved}
-              onCancel={() => setView({ name: 'start' })}
+              onCancel={() => go({ name: 'start' })}
             />
           </>
         )}
@@ -97,7 +108,7 @@ export default function App() {
         {view.name === 'manual' && (
           <>
             <h1 className="page-title">Enter a receipt</h1>
-            <ReceiptForm initial={emptyDraft()} submitLabel="Save receipt" onSave={saved} onCancel={() => setView({ name: 'start' })} />
+            <ReceiptForm initial={emptyDraft()} submitLabel="Save receipt" onSave={saved} onCancel={() => go({ name: 'start' })} />
           </>
         )}
 
@@ -109,7 +120,7 @@ export default function App() {
               {view.receipt.totalCents !== null && `, ${formatCents(view.receipt.totalCents, view.receipt.currency)}`}
               {view.receipt.date && ` on ${view.receipt.date}`}.
             </p>
-            <button type="button" className="btn btn--primary" onClick={() => setView({ name: 'start' })}>
+            <button type="button" className="btn btn--primary" onClick={() => go({ name: 'start' })}>
               Scan another
             </button>
           </section>

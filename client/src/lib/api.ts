@@ -9,6 +9,15 @@ export class ApiFailure extends Error {
   }
 }
 
+/** The server's `{ error: { code, message } }`, only when both are strings; anything else gets the fixed fallback. */
+function errorEnvelope(data: unknown): ApiError['error'] | null {
+  if (typeof data !== 'object' || data === null) return null
+  const err: unknown = (data as { error?: unknown }).error
+  if (typeof err !== 'object' || err === null) return null
+  const { code, message } = err as { code?: unknown; message?: unknown }
+  return typeof code === 'string' && typeof message === 'string' ? { code, message } : null
+}
+
 async function request<T>(method: string, url: string, body?: BodyInit, json = false): Promise<T> {
   let res: Response
   try {
@@ -23,8 +32,8 @@ async function request<T>(method: string, url: string, body?: BodyInit, json = f
   if (res.status === 204) return undefined as T
   const data: unknown = await res.json().catch(() => null)
   if (!res.ok) {
-    const err = (data as ApiError | null)?.error
-    throw new ApiFailure(err?.code ?? `HTTP_${res.status}`, err?.message ?? `The server answered ${res.status}.`)
+    const err = errorEnvelope(data)
+    throw err ? new ApiFailure(err.code, err.message) : new ApiFailure(`HTTP_${res.status}`, `The server answered ${res.status}.`)
   }
   // A 2xx that isn't JSON (e.g. an HTML page from a proxy) must not pass as an empty result.
   if (data === null) throw new ApiFailure('BAD_RESPONSE', 'The server sent an unexpected answer. Try again.')
