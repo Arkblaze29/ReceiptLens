@@ -7,6 +7,6 @@
     "install:all": "npm --prefix server ci && npm --prefix client ci",
     "build": "npm --prefix client run build && npm --prefix server run build",
     "start": "node server/dist/server/src/index.js",
-    "test": "npm --prefix server test"
+    "test": "npm --prefix server test && npm --prefix client test"
   }
 }

@@ -1,0 +1,127 @@
+// Screen tests for review task-08 S1: a scan or save that finishes after the user moved on must not replace what
+// they are doing now. fetch is stubbed and held open by hand; no server, no Gemini.
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../src/App'
+
+type Held = { resolve: (r: Response) => void }
+let held: Record<'scan' | 'save', Held | null>
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+const scanResult = {
+  imageId: '00000000-0000-4000-8000-000000000000.png',
+  extraction: {
+    merchant: 'Old Synthetic Scan',
+    date: null,
+    currency: 'SGD',
+    items: [{ name: 'X', quantity: null, unitPriceCents: null, totalCents: 999 }],
+    subtotalCents: null,
+    taxCents: null,
+    totalCents: 999,
+    paymentMethod: null,
+  },
+  category: 'Other',
+  warnings: [],
+  totals: { status: 'match', note: '' },
+}
+
+const savedReceipt = {
+  ...scanResult.extraction,
+  merchant: 'Saved Earlier',
+  id: 'r1',
+  createdAt: '2026-12-03T00:00:00.000Z',
+  category: 'Other',
+  imageId: null,
+  note: null,
+}
+
+beforeEach(() => {
+  held = { scan: null, save: null }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init?: RequestInit) => {
+      const kind = url === '/api/scan' ? 'scan' : url === '/api/receipts' && init?.method === 'POST' ? 'save' : null
+      if (!kind) return Promise.resolve(json(404, { error: { code: 'NOT_FOUND', message: 'not stubbed' } }))
+      return new Promise<Response>((resolve) => {
+        held[kind] = { resolve }
+      })
+    }),
+  )
+  // jsdom has no object URLs; the scanning view only needs a string.
+  URL.createObjectURL = vi.fn(() => 'blob:preview')
+  URL.revokeObjectURL = vi.fn()
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+function chooseFile() {
+  const picker = document.querySelectorAll<HTMLInputElement>('input[type=file]')[1]
+  const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'fictional.png', { type: 'image/png' })
+  fireEvent.change(picker, { target: { files: [file] } })
+}
+
+const goHome = () => fireEvent.click(screen.getByRole('button', { name: 'ReceiptLens' }))
+const enterByHand = () => fireEvent.click(screen.getByRole('button', { name: /Enter a receipt by hand/ }))
+const shop = () => screen.getByRole('textbox', { name: /^Shop/ }) as HTMLInputElement
+
+async function release(kind: 'scan' | 'save', body: unknown) {
+  expect(held[kind]).not.toBeNull()
+  await act(async () => {
+    held[kind]!.resolve(json(kind === 'save' ? 201 : 200, body))
+    await new Promise((r) => setTimeout(r, 0))
+  })
+}
+
+describe('late results after navigation (review task-08 S1)', () => {
+  it("a scan that finishes after the user started a manual receipt doesn't replace it", async () => {
+    render(<App />)
+    chooseFile()
+    expect(screen.getByRole('status').textContent).toContain('Reading receipt')
+    goHome()
+    enterByHand()
+    fireEvent.change(shop(), { target: { value: 'New manual work' } })
+
+    await release('scan', scanResult)
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Enter a receipt')
+    expect(shop().value).toBe('New manual work')
+  })
+
+  it('a scan the user waits for still opens the check screen', async () => {
+    render(<App />)
+    chooseFile()
+    await release('scan', scanResult)
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Check what was read')
+    expect(shop().value).toBe('Old Synthetic Scan')
+  })
+
+  it("a save that finishes after the user moved on doesn't replace the new screen", async () => {
+    render(<App />)
+    enterByHand()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Amount' }), { target: { value: '9.99' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save receipt' }))
+    expect(held.save).not.toBeNull()
+    goHome()
+    enterByHand()
+    fireEvent.change(shop(), { target: { value: 'Second receipt' } })
+
+    await release('save', savedReceipt)
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Enter a receipt')
+    expect(shop().value).toBe('Second receipt')
+  })
+
+  it('a save the user waits for shows "Receipt saved"', async () => {
+    render(<App />)
+    enterByHand()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Amount' }), { target: { value: '9.99' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save receipt' }))
+    await release('save', savedReceipt)
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Receipt saved')
+  })
+})
