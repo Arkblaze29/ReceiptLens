@@ -24,6 +24,7 @@ Decisions made and bugs fixed, for the README and Devpost write-up. Newest at th
 - **3 Dec — No card digits on save either (Task 6):** the payment-method filter also runs on what the user types in the verify or edit form, not just on scans.
 - **3 Dec — Seed dates (Task 6):** the seed stores "day N of this month / last month"; the store turns that into real Singapore dates on first load and on reset, never after today, so "this month" always has data.
 - **3 Dec — Stats buckets (Task 7):** every receipt in the chosen month is exactly one of: counted in the spending totals (SGD with a total), "not in SGD", or "no total". Nothing is converted, guessed or counted twice. Months are Singapore calendar months; sums are exact and never rounded.
+- **3 Dec — Verify form (Task 8):** the form keeps what the user typed and checks it live; Save stays disabled until every marked field is fixed. Blank optional amounts are saved as empty, never 0; rows with no amount must be removed or given one (a one-tap "Remove the N rows with no amount" handles café receipts with unpriced option lines). A missing currency is highlighted and blocks saving. The totals banner updates as prices are edited.
 
 ## Bugs fixed
 - **2 Dec — Built shared code couldn't run in Node (found by Codex, task-02 B1):** `shared/` compiled as CommonJS but ran under the server's ESM package scope (`exports is not defined`). Tests and Vite didn't catch it because they run TypeScript source. Fixed with `shared/package.json` (`"type": "module"`); every server build now runs a plain-Node smoke check of `dist/`.
@@ -77,3 +78,4 @@ Model `gemini-3.5-flash-lite`, first try for every scan (no fallback or errors i
 | Blurry (fictional) | not tested | `422 UNREADABLE` in 2.1 s ✓. The message read "…blurry to read at all.." (a doubled full stop); fixed in the route. |
 
 **Outcome per problem:** 2 (GST as an item), 3 (false subtotal note) and 4 (restaurants as Other) are fixed. 1 (guessed date) is **not**: the prompt rule didn't stop the model inventing the day, and no server-side check can tell a guessed day from a printed one. The verify screen (Task 8) is where the user catches it.
+- **3 Dec — Verify-form polish found in the browser (Task 8):** a real receipt with 8 unpriced option lines showed the same warning 8 times and needed 8 Remove taps; warnings are now grouped with a count and there's one bulk remove. The mismatch banner said the difference twice, and item labels wrapped at 375 px; both fixed. A 2xx answer that isn't JSON now shows an error instead of passing as an empty result.

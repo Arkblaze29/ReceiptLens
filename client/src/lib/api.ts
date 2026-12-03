@@ -1,6 +1,6 @@
-import type { ApiError } from '../../../shared/types'
+import type { ApiError, Receipt, ReceiptInput, ScanResult, Stats, StatsRange } from '../../../shared/types'
 
-/** Thrown for any non-2xx API response, carrying the server's error code. */
+/** Thrown for any failed API call, carrying the server's error code and message. */
 export class ApiFailure extends Error {
   readonly code: string
   constructor(code: string, message: string) {
@@ -9,20 +9,29 @@ export class ApiFailure extends Error {
   }
 }
 
-async function getJson<T>(url: string): Promise<T> {
+async function request<T>(method: string, url: string, body?: BodyInit, json = false): Promise<T> {
   let res: Response
   try {
-    res = await fetch(url)
+    res = await fetch(url, {
+      method,
+      body,
+      headers: json ? { 'Content-Type': 'application/json' } : undefined,
+    })
   } catch {
-    throw new ApiFailure('NETWORK', 'Could not reach the server. Is it running?')
+    throw new ApiFailure('NETWORK', "Can't reach the server. Check your connection and try again.")
   }
-  const body: unknown = await res.json().catch(() => null)
+  if (res.status === 204) return undefined as T
+  const data: unknown = await res.json().catch(() => null)
   if (!res.ok) {
-    const err = (body as ApiError | null)?.error
-    throw new ApiFailure(err?.code ?? 'HTTP_' + res.status, err?.message ?? `Request failed (${res.status})`)
+    const err = (data as ApiError | null)?.error
+    throw new ApiFailure(err?.code ?? `HTTP_${res.status}`, err?.message ?? `The server answered ${res.status}.`)
   }
-  return body as T
+  // A 2xx that isn't JSON (e.g. an HTML page from a proxy) must not pass as an empty result.
+  if (data === null) throw new ApiFailure('BAD_RESPONSE', 'The server sent an unexpected answer. Try again.')
+  return data as T
 }
+
+const sendJson = <T>(method: string, url: string, value: unknown) => request<T>(method, url, JSON.stringify(value), true)
 
 export interface Health {
   ok: boolean
@@ -30,5 +39,19 @@ export interface Health {
 }
 
 export const api = {
-  health: () => getJson<Health>('/api/health'),
+  health: () => request<Health>('GET', '/api/health'),
+  scan: (file: File) => {
+    const form = new FormData()
+    form.append('image', file)
+    return request<ScanResult>('POST', '/api/scan', form)
+  },
+  listReceipts: () => request<Receipt[]>('GET', '/api/receipts'),
+  getReceipt: (id: string) => request<Receipt>('GET', `/api/receipts/${encodeURIComponent(id)}`),
+  createReceipt: (input: ReceiptInput) => sendJson<Receipt>('POST', '/api/receipts', input),
+  updateReceipt: (id: string, input: ReceiptInput) =>
+    sendJson<Receipt>('PUT', `/api/receipts/${encodeURIComponent(id)}`, input),
+  deleteReceipt: (id: string) => request<void>('DELETE', `/api/receipts/${encodeURIComponent(id)}`),
+  stats: (range: StatsRange) => request<Stats>('GET', `/api/stats?range=${encodeURIComponent(range)}`),
+  resetDemo: () => request<Receipt[]>('POST', '/api/demo/reset'),
+  imageUrl: (imageId: string) => `/api/images/${encodeURIComponent(imageId)}`,
 }
