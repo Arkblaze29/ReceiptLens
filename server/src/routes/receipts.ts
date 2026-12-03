@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { readdir, rm, stat } from "node:fs/promises";
 import { HttpError } from "../errors.js";
+import { createLock, type Lock } from "../lib/lock.js";
 import { ImageInUseError, type Store } from "../lib/store.js";
 import { IMAGE_ID_RE, imagePath } from "../lib/upload.js";
 import { parseReceiptInput } from "../lib/validate.js";
@@ -11,28 +12,51 @@ const NO_IMAGE = () => new HttpError(404, "NOT_FOUND", "No image with that id.")
 
 const MIME = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" } as const;
 
-async function isFile(file: string | null): Promise<boolean> {
-  if (!file) return false;
-  try {
-    return (await stat(file)).isFile();
-  } catch {
-    return false;
-  }
+/** Filesystem calls on uploaded images; tests replace them to force exact interleavings. */
+export interface ImageFiles {
+  /** True if the path is an existing regular file. */
+  exists(file: string): Promise<boolean>;
+  /** Removes the file; a missing file is fine. */
+  remove(file: string): Promise<void>;
 }
 
-/** Removes an uploaded image; a missing file is fine. Only ever called with a validated image id. */
-async function removeImage(uploadsDir: string, imageId: string | null): Promise<void> {
-  const file = imageId ? imagePath(uploadsDir, imageId) : null;
-  if (file) await rm(file, { force: true });
+export interface ReceiptHooks {
+  lock?: Lock;
+  files?: Partial<ImageFiles>;
 }
+
+const nodeImageFiles: ImageFiles = {
+  exists: async (file) => {
+    try {
+      return (await stat(file)).isFile();
+    } catch {
+      return false;
+    }
+  },
+  remove: (file) => rm(file, { force: true }),
+};
 
 /**
  * Receipts CRUD, images and the demo reset. Mounted after express.json.
  * Validation failures are 400 VALIDATION_ERROR with "<field>: <problem>" from the first issue.
  */
-export function receiptsRouter(deps: { store: Store; uploadsDir: string }): Router {
+export function receiptsRouter(deps: { store: Store; uploadsDir: string; receiptHooks?: ReceiptHooks }): Router {
   const { store, uploadsDir } = deps;
+  const files: ImageFiles = { ...nodeImageFiles, ...deps.receiptHooks?.files };
+  /**
+   * Every request that claims or releases an image (save, update, delete, reset) runs its image check, its
+   * store change and its file cleanup under this one lock, so a new owner is never admitted while an earlier
+   * removal is pending (Codex task-06 S1). Reads don't take it.
+   */
+  const imageLock = deps.receiptHooks?.lock ?? createLock();
   const router = Router();
+
+  const isFile = (file: string | null) => (file ? files.exists(file) : Promise.resolve(false));
+  /** Only ever called with a validated image id. */
+  const removeImage = async (imageId: string | null) => {
+    const file = imageId ? imagePath(uploadsDir, imageId) : null;
+    if (file) await files.remove(file);
+  };
 
   /** Validates the body, and that an attached image was actually uploaded. */
   async function validBody(body: unknown): Promise<ReceiptInput> {
@@ -65,46 +89,65 @@ export function receiptsRouter(deps: { store: Store; uploadsDir: string }): Rout
   });
 
   router.post("/receipts", async (req, res) => {
-    const input = await validBody(req.body);
-    res.status(201).json(await saving(() => store.create(input)));
+    const created = await imageLock.run(async () => {
+      const input = await validBody(req.body);
+      return saving(() => store.create(input));
+    });
+    res.status(201).json(created);
   });
 
   router.put("/receipts/:id", async (req, res) => {
-    const input = await validBody(req.body);
-    const receipt = await saving(() => store.update(req.params.id, input));
+    const receipt = await imageLock.run(async () => {
+      const input = await validBody(req.body);
+      return saving(() => store.update(req.params.id, input));
+    });
     if (!receipt) throw notFound();
     res.json(receipt);
   });
 
   router.delete("/receipts/:id", async (req, res) => {
-    const removed = await store.remove(req.params.id);
+    const removed = await imageLock.run(async () => {
+      const old = await store.remove(req.params.id);
+      if (old) await removeImage(old.imageId);
+      return old;
+    });
     if (!removed) throw notFound();
-    await removeImage(uploadsDir, removed.imageId);
     res.status(204).end();
   });
 
   /** Restores the fictional seed and deletes every uploaded image (files named like an image id only). */
   router.post("/demo/reset", async (_req, res) => {
-    const seeded = await store.reset();
-    let names: string[] = [];
-    try {
-      names = await readdir(uploadsDir);
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
-    }
-    await Promise.all(names.filter((n) => IMAGE_ID_RE.test(n)).map((n) => removeImage(uploadsDir, n)));
+    const seeded = await imageLock.run(async () => {
+      const list = await store.reset();
+      let names: string[] = [];
+      try {
+        names = await readdir(uploadsDir);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+      }
+      // Wait for every removal, even after one fails, before the lock is released.
+      const results = await Promise.allSettled(names.filter((n) => IMAGE_ID_RE.test(n)).map((n) => removeImage(n)));
+      const failed = results.find((r) => r.status === "rejected");
+      if (failed) throw failed.reason;
+      return list;
+    });
     res.json(seeded);
   });
 
   /** Only ids the server could have generated reach the filesystem (review task-00 S1). */
-  router.get("/images/:id", async (req, res) => {
+  router.get("/images/:id", async (req, res, next) => {
     const id = req.params.id;
     const file = imagePath(uploadsDir, id);
     if (!file || !(await isFile(file))) throw NO_IMAGE();
     const ext = id.slice(id.lastIndexOf(".") + 1) as keyof typeof MIME;
-    res.set("X-Content-Type-Options", "nosniff");
-    res.type(MIME[ext]);
-    res.sendFile(file);
+    // The image headers are set only when sending starts, so an error before that answers plain JSON.
+    res.sendFile(file, { headers: { "Content-Type": MIME[ext], "X-Content-Type-Options": "nosniff" } }, (err) => {
+      if (!err) return;
+      if (res.headersSent) return next(err); // mid-stream: the error handler leaves the response alone
+      // The file went away after the check (a delete or reset in between): same 404 as a missing file.
+      const gone = (err as NodeJS.ErrnoException).code === "ENOENT" || (err as { status?: number }).status === 404;
+      next(gone ? NO_IMAGE() : err);
+    });
   });
 
   return router;

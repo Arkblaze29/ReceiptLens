@@ -2,7 +2,7 @@ import express, { type Express } from "express";
 import { HttpError, errorHandler } from "./errors.js";
 import type { ScanFn } from "./lib/gemini.js";
 import type { Store } from "./lib/store.js";
-import { receiptsRouter } from "./routes/receipts.js";
+import { receiptsRouter, type ReceiptHooks } from "./routes/receipts.js";
 import { scanRouter, type ScanLimits } from "./routes/scan.js";
 
 export interface AppDeps {
@@ -16,6 +16,8 @@ export interface AppDeps {
   scanLimits?: ScanLimits;
   /** Saved receipts (data/receipts.json); tests use a temp directory. */
   store: Store;
+  /** Tests only: the image lock and file operations, to force exact interleavings. */
+  receiptHooks?: ReceiptHooks;
   // Task 10 adds clientDist.
 }
 

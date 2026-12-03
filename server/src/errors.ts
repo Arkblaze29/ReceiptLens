@@ -37,7 +37,12 @@ const PARSER_ERRORS = new Map<string, { status: number; code: string; message: s
 export const INTERNAL_ERROR_BODY: ApiError = errorBody("INTERNAL", "Something went wrong on the server.");
 
 /** The app's single error handler: HttpError → its status; known parser errors → table; anything else → fixed 500. */
-export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
+  // Part of a response (e.g. an image) already went out: never write a second body; Express closes it.
+  if (res.headersSent) {
+    next(err);
+    return;
+  }
   if (err instanceof HttpError) {
     res.status(err.status).json(errorBody(err.code, err.message));
     return;
