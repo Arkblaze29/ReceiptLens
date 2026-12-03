@@ -4,6 +4,7 @@ import {
   createGeminiScanner,
   ScanError,
   PRIMARY_MODEL,
+  googleReason,
   FALLBACK_MODEL,
   type GenerateFn,
 } from "../src/lib/gemini.js";
@@ -553,6 +554,38 @@ describe("createGeminiScanner", () => {
     const failing = vi.fn<GenerateFn>().mockRejectedValue(Object.assign(new Error("SECRET-API-DETAIL"), { status: 500 }));
     await scanErrorCode(createGeminiScanner(failing)(IMAGE, "image/png"));
     expect(JSON.stringify(logged)).not.toMatch(/SECRET/);
+  });
+
+  it("logs Google's error codes (not its message) so a live 400 says why", async () => {
+    const logged: unknown[] = [];
+    vi.spyOn(console, "warn").mockImplementation((...args) => void logged.push(...args));
+    // The shape the SDK throws: ApiError whose message is Google's JSON error body.
+    const body = {
+      error: {
+        code: 400,
+        message: "SECRET-API-DETAIL API key not valid",
+        status: "INVALID_ARGUMENT",
+        details: [
+          { "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason: "API_KEY_INVALID", metadata: { k: "SECRET-META" } },
+        ],
+      },
+    };
+    const failing = vi.fn<GenerateFn>().mockRejectedValue(Object.assign(new Error(JSON.stringify(body)), { status: 400 }));
+    expect(await scanErrorCode(createGeminiScanner(failing)(IMAGE, "image/png"))).toBe("AI_UNAVAILABLE");
+    expect(logged).toEqual([`Gemini call to ${PRIMARY_MODEL} failed (status 400, INVALID_ARGUMENT/API_KEY_INVALID)`]);
+  });
+
+  it("googleReason keeps only short upper-case codes, never free text", () => {
+    const err = (body: unknown) => new Error(JSON.stringify(body));
+    expect(googleReason(err({ error: { status: "FAILED_PRECONDITION" } }))).toBe("FAILED_PRECONDITION");
+    expect(googleReason(err({ error: { status: "SECRET text with spaces", details: [] } }))).toBeUndefined();
+    expect(
+      googleReason(err({ error: { details: [{ "@type": "x.ErrorInfo", reason: "AIzaSECRETlowercase" }] } })),
+    ).toBeUndefined();
+    expect(googleReason(err({ error: { status: "A".repeat(65) } }))).toBeUndefined();
+    expect(googleReason(new Error("not json"))).toBeUndefined();
+    expect(googleReason(err(null))).toBeUndefined();
+    expect(googleReason("string")).toBeUndefined();
   });
 
   it("ScanError messages are fixed and user-facing", async () => {

@@ -141,9 +141,41 @@ const statusOf = (e: unknown): number | undefined =>
     ? (e as { status: number }).status
     : undefined;
 
-/** Logs the model and HTTP status only — never the error message, model text or image. */
-function logFailure(model: string, status: number | undefined) {
-  console.warn(`Gemini call to ${model} failed (status ${status ?? "none"})`);
+const CODE_RE = /^[A-Z][A-Z0-9_]{0,63}$/;
+
+/**
+ * Google's machine-readable error codes, e.g. "INVALID_ARGUMENT/API_KEY_INVALID", so a live failure can be
+ * diagnosed (Task 10: a 400 on Render alone didn't say why). The SDK's ApiError message is Google's JSON error
+ * body; only `error.status` and an ErrorInfo `reason` are read, and only if each is a short upper-case code.
+ * Free text (`error.message`, metadata) is never returned, so nothing sensitive can reach the log.
+ */
+export function googleReason(e: unknown): string | undefined {
+  if (!(e instanceof Error)) return undefined;
+  let body: unknown;
+  try {
+    body = JSON.parse(e.message);
+  } catch {
+    return undefined;
+  }
+  const err = (body as { error?: unknown } | null)?.error;
+  if (typeof err !== "object" || err === null) return undefined;
+  const { status, details } = err as { status?: unknown; details?: unknown };
+  const codes: string[] = [];
+  if (typeof status === "string" && CODE_RE.test(status)) codes.push(status);
+  if (Array.isArray(details)) {
+    const info = details.find(
+      (d): d is { reason: unknown } =>
+        typeof d === "object" && d !== null && String((d as { "@type"?: unknown })["@type"]).endsWith("ErrorInfo"),
+    );
+    if (info && typeof info.reason === "string" && CODE_RE.test(info.reason)) codes.push(info.reason);
+  }
+  return codes.length ? codes.join("/") : undefined;
+}
+
+/** Logs the model, HTTP status and Google's error codes only — never the error message, model text or image. */
+function logFailure(model: string, e: unknown) {
+  const reason = googleReason(e);
+  console.warn(`Gemini call to ${model} failed (status ${statusOf(e) ?? "none"}${reason ? `, ${reason}` : ""})`);
 }
 
 const toScanError = (e: unknown): ScanError =>
@@ -187,7 +219,7 @@ export function createGeminiScanner(generate: GenerateFn, opts: { timeoutMs?: nu
         return await Promise.race([generate({ model, image, mimeType, signal: controller.signal }), deadline]);
       } catch (e) {
         if (controller.signal.aborted) throw new ScanError("AI_TIMEOUT");
-        if (!(e instanceof ScanError)) logFailure(model, statusOf(e));
+        if (!(e instanceof ScanError)) logFailure(model, e);
         throw e;
       }
     };

@@ -106,6 +106,17 @@
   - **Fixed:** `TRUST_PROXY_HOPS` is now `"3"` in `render.yaml`. A regression in `server/test/proxy.test.ts` replays the measured chain, with documentation addresses: 3 hops gives the client, 1 gives Render's proxy, 4 gives the forged entry.
   - No real addresses are recorded.
 
+- **After the fix (`9aefb6b` deployed; the log shows `trust proxy 3`):**
+  - 12 laptop requests: 1 plain, 10 with a forged entry, and 1 with three forged entries. Every `req.ip` was the same real client address: never a forged entry, never Render's `10.x`, and always the entry just before Cloudflare's.
+  - Shang's phone on mobile data: `ip` is a different public address (not `10.x`, not the laptop's), so each device has its own scan limit.
+  - The dashboard-only `DEBUG_CLIENT_IP` survived the Blueprint sync on push.
+
+- **Live scan fails with 503 AI_UNAVAILABLE (open):**
+  - The Render log shows `Gemini call to gemini-3.5-flash-lite failed (status 400)`. Google rejected the request; it isn't a 429 or a missing key, and the reply comes back in under 0.5 s.
+  - The same build with the local key scanned `docs/eval/adversarial-receipt.png` correctly (200, 8.7 s, total 2180), so the request itself is fine.
+  - Shang re-entered `GEMINI_API_KEY` in Render; the deploy was live, and a scan still got a 400.
+  - **Diagnostic change:** the failure log now adds Google's machine-readable codes, e.g. `(status 400, INVALID_ARGUMENT/API_KEY_INVALID)`. Only `error.status` and the ErrorInfo `reason` are read from the SDK's JSON error, and only if each matches `^[A-Z][A-Z0-9_]{0,63}$`. Google's free-text message and metadata are never logged, which keeps the Task 1/3 rule. There are 2 new tests in `server/test/gemini.test.ts`: the exact log line, and refusal of free text, lower case, over-long codes, non-JSON and non-errors.
+
 ## Live part (remaining)
 1. **Shang** pushes `main` to GitHub and creates the service: either New → Blueprint, choosing `render.yaml`, or a web service set up by hand from NOTES' settings. He enters `GEMINI_API_KEY` when prompted.
 2. **The first build log** shows the Node version and that `npm ci` installed TypeScript and Vite. `/api/health` answers on the `onrender.com` URL.
@@ -130,9 +141,11 @@
 3. Is the trust-proxy design right given that Render appends to `X-Forwarded-For`? Is the debug endpoint safe while on, and inert while off?
 4. Does `render.yaml` match Render's current spec? Is the bounded `engines` range right?
 5. Does the live evidence (to be added) cover the plan's "done when"?
+6. Can `googleReason` ever let free text, a key or receipt content into the log?
 
 ## Files to review
-- `server/src/app.ts`, `server/src/index.ts`, `server/src/lib/config.ts`
+- `server/src/app.ts`, `server/src/index.ts`, `server/src/lib/config.ts`, `server/src/lib/gemini.ts` (`googleReason`, `logFailure` only)
+- `server/test/gemini.test.ts` (the two reason-logging tests)
 - `server/test/static.test.ts`, `server/test/proxy.test.ts`
 - `server/scripts/smoke-dist.mjs`
 - `render.yaml`, `package.json`, `server/package.json`, `server/package-lock.json` (the `engines` line), `server/.env.example`
