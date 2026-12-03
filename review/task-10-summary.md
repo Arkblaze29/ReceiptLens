@@ -87,8 +87,8 @@
   - which Node 24.x Render picks;
   - a fresh-clone `npm run install:all` (it would install packages, which needs Shang's OK; Render's build does exactly this).
 
-## Live results (4 Dec, in progress)
-- **Deployed from the Blueprint** at https://receiptlens-ps12.onrender.com.
+## Live results (4 Dec)
+- **Deployed from the Blueprint** at https://receiptlens-ps12.onrender.com (Singapore, since replaced by Oregon; see below).
   - The runtime log shows `listening on http://localhost:10000 (app and API, trust proxy 1)`, so Render's `PORT` was used and the built client was found.
   - There's no "GEMINI_API_KEY is not set" warning, so the key was picked up.
   - The build log wasn't captured, because Shang couldn't find it. So which Node 24.x Render picked, and how devDependencies were installed, are not recorded; the build itself succeeded, since TypeScript and Vite output is being served.
@@ -118,18 +118,25 @@
   - **Diagnostic change:** the failure log now adds Google's machine-readable codes, e.g. `(status 400, INVALID_ARGUMENT/API_KEY_INVALID)`. Only `error.status` and the ErrorInfo `reason` are read from the SDK's JSON error, and only if each matches `^[A-Z][A-Z0-9_]{0,63}$`. Google's free-text message and metadata are never logged, which keeps the Task 1/3 rule. There are 2 new tests in `server/test/gemini.test.ts`: the exact log line, and refusal of free text, lower case, over-long codes, non-JSON and non-errors.
   - **Result:** the live log read `(status 400, FAILED_PRECONDITION)`, with no ErrorInfo reason. Per Google forum reports, this is most likely the location check on the caller's IP. Render Singapore's outbound ranges (74.220.52.0/24, 74.220.60.0/24) geolocate to SG and US on ipinfo, which doesn't confirm it.
   - **Shang's decision:** move to Oregon as a new service, `receiptlens-us`. Render can't change a region, and a Blueprint sync never deletes a service, so the Singapore one is deleted by hand. The hop count must be re-measured there, and the URL above will change.
+  - **Oregon result:** https://receiptlens-us.onrender.com is live. `/api/health` is OK, and a scan of `docs/eval/adversarial-receipt.png` returned 200 in 8.2 s, with the same extraction as the local run (total 2180). The same key and build fail from Singapore and work from Oregon, which strongly supports the location cause; Google's own message wasn't seen.
+  - **Hop re-check on Oregon (`DEBUG_CLIENT_IP=1`):** 5 laptop requests, 1 plain and 4 with forged entries (one with three). Every `X-Forwarded-For` was `[forged…], client, Cloudflare, Render internal 10.x`, the same shape as Singapore. Every `ip` was the real client address, never forged and never `10.x`, so `TRUST_PROXY_HOPS=3` holds. No real addresses are recorded.
 
-## Live part (remaining)
-1. **Shang** pushes `main` to GitHub and creates the service: either New → Blueprint, choosing `render.yaml`, or a web service set up by hand from NOTES' settings. He enters `GEMINI_API_KEY` when prompted.
-2. **The first build log** shows the Node version and that `npm ci` installed TypeScript and Vite. `/api/health` answers on the `onrender.com` URL.
-3. **The client-address check** follows the five steps in NOTES.md; the result and any `TRUST_PROXY_HOPS` change go into NOTES. `DEBUG_CLIENT_IP` must be removed afterwards.
-4. **On a phone:** upload a **fictional** receipt (e.g. `docs/eval/`'s adversarial one), scan, correct one field, save, and see the dashboard update. Then reset the demo.
+## Live part: status
+1. **Service created from the Blueprint (done).** The first was in Singapore, then replaced by `receiptlens-us` in Oregon (above). The build log wasn't captured, so the Node 24.x version Render picked isn't recorded.
+2. **`/api/health` on `onrender.com` (done).** Both services answered OK. Singapore's URL now answers 404, since Shang deleted that service.
+3. **Client-address check (done twice).** It gave 3 hops on Singapore, and the same chain on Oregon. `DEBUG_CLIENT_IP` was removed afterwards, and `/api/debug/client-ip` on Oregon is a JSON 404.
+4. **Phone run on Oregon (done, by Shang).**
+   - Uploaded `docs/eval/adversarial-receipt.png` and scanned it; the total read $21.80.
+   - Corrected one field and saved; the dashboard went up by the receipt.
+   - Reset the demo.
+   - Shang reports that everything went well. This is his report: I didn't see the phone screen.
 
 ## Known gaps / risks
-1. **Until step 3 is done, the scan limit's key is unverified on Render.** The likely failure, too few hops, is a shared limit rather than a bypass.
+1. **The hop count depends on Render's proxy chain.** It was measured on both regions on 4 Dec. If Render adds or removes a proxy, the scan limit could become shared (too few hops) or forgeable (too many). NOTES has the five-step re-check.
 2. **Free-plan waking takes about a minute.** The first request after 15 idle minutes is slow; the demo video should allow for it.
 3. **Each push to `main` redeploys and resets the demo data** (`autoDeployTrigger: commit`). This is acceptable for a demo; it can be `off` if Shang prefers.
 4. **Errors from static files** use the generic "Nothing here" message, and a page path that ends in a dot-name such as `/v1.2` gets a JSON 404 instead of the app. The app has no such paths.
+5. **Gemini refuses Render Singapore with `FAILED_PRECONDITION`.** Most likely Google's location check; it's inferred, because Google's message text is never logged. Oregon works today, but the same kind of refusal could appear for a US address later. The log line would show it.
 
 ## Shang's decisions (4 Dec)
 - **`GET /api/debug/client-ip` stays,** opt-in and off by default. It's used once for the hop check, then switched off.
@@ -137,13 +144,14 @@
 - **The service is created from the Blueprint (`render.yaml`) first.** If Render blocks it on the free workspace, create it by hand from NOTES.md and delete `render.yaml`, so there's one source of truth.
 - **Pushing to GitHub, creating the Render service and setting `GEMINI_API_KEY` are Shang's actions.**
 
-## Review focus (for Codex, after the live part)
+## Review focus (for Codex)
 1. Can any request outside `/api` return something other than the page, a real file from `client/dist`, or a JSON error? Think of traversal, encoded paths, dotfiles, HEAD and non-GET methods.
 2. Is the `/api` JSON contract intact for every path and method, including case variants and paths that only look like `/api`?
 3. Is the trust-proxy design right given that Render appends to `X-Forwarded-For`? Is the debug endpoint safe while on, and inert while off?
 4. Does `render.yaml` match Render's current spec? Is the bounded `engines` range right?
-5. Does the live evidence (to be added) cover the plan's "done when"?
-6. Can `googleReason` ever let free text, a key or receipt content into the log?
+5. Does the live evidence above cover the plan's "done when"?
+6. Can `googleReason` ever let free text, a key or receipt content into the log? Does it keep the Task 1/3 rule that SDK error messages are never logged?
+7. Is the region change in `render.yaml` (new name `receiptlens-us`, `region: oregon`) right? Is the reasoning recorded honestly, with the inference marked as such?
 
 ## Files to review
 - `server/src/app.ts`, `server/src/index.ts`, `server/src/lib/config.ts`, `server/src/lib/gemini.ts` (`googleReason`, `logFailure` only)
