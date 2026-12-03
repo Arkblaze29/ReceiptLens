@@ -12,6 +12,15 @@ const NO_IMAGE = () => new HttpError(404, "NOT_FOUND", "No image with that id.")
 
 const MIME = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" } as const;
 
+/**
+ * Headers send stages for the image after its own stat, before it opens the file (Codex task-06-codex-2 S2).
+ * If sending fails before any byte goes out, they are removed so the error answers as plain JSON.
+ */
+const STAGED_IMAGE_HEADERS = [
+  "Content-Type", "Content-Length", "Content-Range", "Accept-Ranges",
+  "Cache-Control", "Last-Modified", "ETag", "X-Content-Type-Options",
+] as const;
+
 /** Filesystem calls on uploaded images; tests replace them to force exact interleavings. */
 export interface ImageFiles {
   /** True if the path is an existing regular file. */
@@ -140,10 +149,10 @@ export function receiptsRouter(deps: { store: Store; uploadsDir: string; receipt
     const file = imagePath(uploadsDir, id);
     if (!file || !(await isFile(file))) throw NO_IMAGE();
     const ext = id.slice(id.lastIndexOf(".") + 1) as keyof typeof MIME;
-    // The image headers are set only when sending starts, so an error before that answers plain JSON.
     res.sendFile(file, { headers: { "Content-Type": MIME[ext], "X-Content-Type-Options": "nosniff" } }, (err) => {
       if (!err) return;
       if (res.headersSent) return next(err); // mid-stream: the error handler leaves the response alone
+      for (const name of STAGED_IMAGE_HEADERS) res.removeHeader(name);
       // The file went away after the check (a delete or reset in between): same 404 as a missing file.
       const gone = (err as NodeJS.ErrnoException).code === "ENOENT" || (err as { status?: number }).status === 404;
       next(gone ? NO_IMAGE() : err);

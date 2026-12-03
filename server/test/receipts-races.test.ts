@@ -3,11 +3,13 @@
 // request queued behind the lock, or reaching the store) instead of sleeping.
 import { describe, it, expect, vi } from "vitest";
 import request from "supertest";
+import fs from "node:fs";
 import { rm, writeFile } from "node:fs/promises";
+import { Readable } from "node:stream";
 import path from "node:path";
 import express from "express";
 import { createApp } from "../src/app.js";
-import { errorHandler } from "../src/errors.js";
+import { errorHandler, INTERNAL_ERROR_BODY } from "../src/errors.js";
 import { createStore } from "../src/lib/store.js";
 import { createLock } from "../src/lib/lock.js";
 import { SEED_PATH, baseDeps, input, tempDir } from "./helpers.js";
@@ -149,6 +151,88 @@ describe("image disappears between the check and sendFile (Codex task-06 S2)", (
     expect(res.status).toBe(404);
     expect(res.headers["content-type"]).toMatch(/^application\/json/);
     expect(res.body).toEqual({ error: { code: "NOT_FOUND", message: "No image with that id." } });
+  });
+
+  // Codex task-06-codex-2 S2: send stages the image headers (type, length, cache validators) after its own
+  // stat but before it opens the file. A failure at open must still answer plain JSON with none of them.
+  async function failAtOpen(open: (real: typeof fs.createReadStream, file: string) => fs.ReadStream | Readable) {
+    const uploadsDir = await tempDir();
+    await writeFile(path.join(uploadsDir, IMAGE_ID), PNG);
+    const app = createApp(baseDeps({ uploadsDir }));
+    const real = fs.createReadStream;
+    const spy = vi
+      .spyOn(fs, "createReadStream")
+      .mockImplementationOnce(((file: string, opts: never) => open((f) => real(f, opts), file)) as typeof fs.createReadStream);
+    try {
+      const res = await request(app).get(`/api/images/${IMAGE_ID}`);
+      expect(spy).toHaveBeenCalledTimes(1); // the failure really happened at open, after send's stat
+      for (const h of ["last-modified", "accept-ranges", "cache-control", "content-range", "x-content-type-options"]) {
+        expect(res.headers[h], h).toBeUndefined();
+      }
+      expect(res.headers["content-type"]).toMatch(/^application\/json/);
+      return res;
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  it("the file vanishes after send's stat, before it is opened → JSON 404 with no image headers", async () => {
+    const res = await failAtOpen((real, file) => {
+      fs.rmSync(file);
+      return real(file);
+    });
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: { code: "NOT_FOUND", message: "No image with that id." } });
+  });
+
+  it("any other open failure → the fixed JSON 500, no detail, no image headers", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await failAtOpen(
+      () =>
+        new Readable({
+          read() {
+            this.destroy(Object.assign(new Error("FICTIONAL_DETAIL_77"), { code: "EACCES" }));
+          },
+        }),
+    );
+    log.mockRestore();
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual(INTERNAL_ERROR_BODY);
+    expect(JSON.stringify(res.body)).not.toContain("FICTIONAL_DETAIL_77");
+  });
+
+  it("a failure after the first bytes went out just closes the response (headers left alone)", async () => {
+    const uploadsDir = await tempDir();
+    await writeFile(path.join(uploadsDir, IMAGE_ID), PNG);
+    const app = createApp(baseDeps({ uploadsDir }));
+    let pushed = false;
+    const spy = vi.spyOn(fs, "createReadStream").mockImplementationOnce((() =>
+      new Readable({
+        read() {
+          if (!pushed) {
+            pushed = true;
+            this.push(PNG.subarray(0, 8)); // the headers and the first bytes go out
+          } else {
+            this.destroy(Object.assign(new Error("FICTIONAL_DETAIL_78"), { code: "EIO" }));
+          }
+        },
+      })) as unknown as typeof fs.createReadStream);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const outcome = await request(app)
+        .get(`/api/images/${IMAGE_ID}`)
+        .buffer(true)
+        .then(
+          (r) => ({ status: r.status, bytes: Buffer.isBuffer(r.body) ? r.body.length : -1 }),
+          () => ({ status: 0, bytes: 0 }), // the connection was closed mid-body
+        );
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect([0, 200]).toContain(outcome.status); // never a JSON error after a 200 began
+      expect(outcome.bytes).toBeLessThan(PNG.length);
+    } finally {
+      spy.mockRestore();
+      log.mockRestore();
+    }
   });
 
   it("a send error after headers went out is passed on, never answered with a second JSON body", () => {
