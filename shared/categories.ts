@@ -6,7 +6,7 @@ const KEYWORDS: ReadonlyArray<readonly [Exclude<Category, "Other">, readonly str
   ["Groceries", ["fairprice", "ntuc", "giant", "cold storage", "sheng siong", "don don donki", "donki"]],
   ["Dining", [
     "mcdonald", "mcdonalds", "kfc", "starbucks", "toast box", "ya kun", "subway", "kopitiam", "food",
-    // Task 5 live scans: restaurant bills were suggested as Other. A service charge line means dine-in.
+    // Task 5 live scans: restaurant bills were suggested as Other. A service charge line is a strong hint of a sit-down meal (a suggestion; the user can change it).
     "restaurant", "bistro", "swensen", "swensens", "service charge", "svc chg",
   ]],
   ["Transport", ["grab", "gojek", "comfort", "comfortdelgro", "taxi", "mrt", "simplygo", "shell", "esso", "caltex"]],

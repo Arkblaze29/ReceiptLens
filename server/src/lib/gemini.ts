@@ -260,14 +260,29 @@ function text(v: string | null | undefined): string | null {
  */
 const stripCardDigits = (s: string) =>
   s
-    .replace(/(?:[*•#xX]{2,}[\s-]*)*\d(?:[\s-]?[\d*•#])*/g, "")
+    .replace(/(?:[*•#xX]{2,}[\s-]*)*\p{Nd}(?:[\s-]?[\p{Nd}*•#])*/gu, "") // any script's digits (Codex task-05 S2)
     .replace(/\s{2,}/g, " ");
 
-/** Summary lines that belong in subtotal/tax/total, never in items. "Taxi" etc. don't match (word boundary). */
-const REPEATED_LINES: ReadonlyArray<readonly [RegExp, "subtotal" | "tax" | "total"]> = [
-  [/^\s*sub[\s-]*to?ta?l\b/i, "subtotal"], // Subtotal, Sub-Total, SUBTTL
-  [/^\s*(?:gst|tax|vat|sst)\b/i, "tax"],
-  [/^\s*(?:grand\s+)?total\b/i, "total"],
+const PCT = String.raw`\d+(?:\.\d+)?\s*%`;
+const SUBTOTAL = String.raw`sub[\s-]*to?ta?l`; // Subtotal, Sub-Total, Sub Total, SUBTTL
+const TAX = String.raw`(?:${PCT}\s*)?(?:gst|tax|vat|sst)`; // GST, 9% GST
+const TOTAL = String.raw`(?:grand\s+)?total`;
+/** The whole name is the label, plus only a rate, an incl./excl. note, a currency and a colon. */
+const wholeLabel = (core: string, rest = "") =>
+  new RegExp(String.raw`^\s*${core}${rest}(?:\s*\(?\s*(?:sgd|s\$|\$|myr|rm)\s*\)?)?\s*:?\s*$`, "i");
+/**
+ * Summary lines that belong in subtotal/tax/total, never in items. `label` is the complete summary line
+ * ("GST 9% (Inclusive)", "TOTAL (SGD)"); `startsWith` also catches product names such as "Total Gym pass",
+ * which are only flagged, never dropped (Codex task-05 S1). "Taxi" etc. don't match (word boundary).
+ */
+const SUMMARY_LINES: ReadonlyArray<{ label: RegExp; startsWith: RegExp; field: "subtotal" | "tax" | "total" }> = [
+  { label: wholeLabel(SUBTOTAL), startsWith: new RegExp(String.raw`^\s*${SUBTOTAL}\b`, "i"), field: "subtotal" },
+  {
+    label: wholeLabel(TAX, String.raw`(?:\s*@?\s*${PCT})?(?:\s*\(\s*(?:incl|excl)(?:usive|\.)?\s*\))?`),
+    startsWith: new RegExp(String.raw`^\s*${TAX}\b`, "i"),
+    field: "tax",
+  },
+  { label: wholeLabel(TOTAL), startsWith: new RegExp(String.raw`^\s*${TOTAL}\b`, "i"), field: "total" },
 ];
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -360,12 +375,18 @@ export function normaliseExtraction(raw: unknown, today: string): NormalisedScan
   if (totalCents === null) warnings.push("Total not readable");
 
   // Task 5 live scans: the model sometimes lists "GST 9%" (or subtotal/total) as an item as well.
-  // Drop such a line only when it repeats the printed field exactly, so nothing is counted twice.
+  // Drop a line only when its whole name is that summary label and its amount repeats the printed field,
+  // so nothing is counted twice. A product that only starts with the word is kept and flagged.
   const printed = { subtotal: subtotalCents, tax: taxCents, total: totalCents };
   const items = parsedItems.filter((item) => {
-    const field = REPEATED_LINES.find(([re]) => re.test(item.name ?? ""))?.[1];
-    if (!field || printed[field] === null || item.totalCents !== printed[field]) return true;
-    warnings.push(`Left out "${item.name}" from the items: it repeats the printed ${field}`);
+    const name = item.name ?? "";
+    const line = SUMMARY_LINES.find((l) => l.startsWith.test(name));
+    if (!line || printed[line.field] === null || item.totalCents !== printed[line.field]) return true;
+    if (!line.label.test(name)) {
+      warnings.push(`"${name}" has the same amount as the printed ${line.field}: check it isn't a repeat of it`);
+      return true;
+    }
+    warnings.push(`Left out "${name}" from the items: it repeats the printed ${line.field}`);
     return false;
   });
 

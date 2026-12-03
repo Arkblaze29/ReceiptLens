@@ -196,6 +196,24 @@ describe("subtotalMatches with service charge or rounding after the subtotal (Ta
     expect(r.note).toMatch(/subtotal/i);
   });
 
+  it.each(["Svc. Chg. 10%", "Service Charge (10%)", "Cash Rounding", "Rounding Adj."])(
+    "the full adjustment label %j is recognised",
+    (label) => {
+      const r = checkTotals([item(1000), named(label, 100)], 1000, null, 1100);
+      expect(r.subtotalMatches).toBe(true);
+    },
+  );
+
+  // Codex task-05 S3: a product that merely contains "rounding" is merchandise, not an adjustment.
+  it.each(["Rounding decimals workbook", "Service charge waiver card", "Pre-rounding ruler"])(
+    "a product named %j keeps the subtotal mismatch",
+    (name) => {
+      const r = checkTotals([named("Stationery", 1000), named(name, 500)], 1000, null, 1500);
+      expect(r).toMatchObject({ status: "match", subtotalMatches: false });
+      expect(r.note).toMatch(/subtotal/i);
+    },
+  );
+
   it("only trailing adjustment lines are excluded, not a service charge in the middle", () => {
     const r = checkTotals([item(500), named("Service charge", 50), item(500)], 1000, null, 1050);
     expect(r.subtotalMatches).toBe(false);

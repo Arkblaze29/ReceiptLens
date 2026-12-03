@@ -288,6 +288,23 @@ describe("normaliseExtraction", () => {
     expect(r.extraction.paymentMethod).toBe(expected);
   });
 
+  // Codex task-05 S2: card digits in any script (full-width, Arabic-Indic) are digits too.
+  it.each([
+    ["VISA １２３４", "VISA"],
+    ["MASTER ١٢٣٤", "MASTER"],
+    ["AMEX **** ４２４２", "AMEX"],
+    ["VISA 12٣٤", "VISA"],
+  ])("payment method %j keeps no Unicode digits → %j", (raw, expected) => {
+    const r = normaliseExtraction({ ...validRaw(), payment_method: raw }, TODAY);
+    expect(r.extraction.paymentMethod).toBe(expected);
+    expect(r.extraction.paymentMethod).not.toMatch(/\p{Nd}/u);
+  });
+
+  it("a payment method of only non-ASCII card digits becomes null", () => {
+    const r = normaliseExtraction({ ...validRaw(), payment_method: "١٢٣٤" }, TODAY);
+    expect(r.extraction.paymentMethod).toBeNull();
+  });
+
   it("a payment method that is only a card number becomes null", () => {
     const r = normaliseExtraction({ ...validRaw(), payment_method: "**** 1234" }, TODAY);
     expect(r.extraction.paymentMethod).toBeNull();
@@ -327,6 +344,12 @@ describe("normaliseExtraction", () => {
       ["TOTAL", "total", "26.98"],
       ["Tax", "tax", "2.23"],
       ["GST 9% (Inclusive)", "tax", "2.23"],
+      ["GST @ 9%", "tax", "2.23"],
+      ["9% GST", "tax", "2.23"],
+      ["Sub Total:", "subtotal", "22.50"],
+      ["GRAND TOTAL", "total", "26.98"],
+      ["TOTAL (SGD)", "total", "26.98"],
+      ["Total S$", "total", "26.98"],
     ])("drops %j when it equals the printed %s", (name, field, amount) => {
       const raw = curryRaw();
       raw.items = [raw.items[0]!, raw.items[1]!, { name, quantity: null, unit_price: null, total: amount }];
@@ -352,6 +375,34 @@ describe("normaliseExtraction", () => {
       const raw = curryRaw();
       raw.items[2] = { name: "Taxi voucher", quantity: null, unit_price: null, total: "2.23" };
       expect(normaliseExtraction(raw, TODAY).extraction.items).toHaveLength(3);
+    });
+
+    // Codex task-05 S1: a prefix match plus an equal amount doesn't prove a repeat; keep the item, warn.
+    it.each([
+      ["Total Gym pass", "total"],
+      ["Subtotal workbook", "subtotal"],
+      ["Tax-free voucher", "tax"],
+    ])("keeps the genuine item %j even when its amount equals the printed %s, and warns", (name, field) => {
+      const raw = {
+        ...validRaw(),
+        items: [{ name, quantity: 1, unit_price: "100.00", total: "100.00" }],
+        subtotal: field === "subtotal" || field === "total" ? "100.00" : null,
+        tax: field === "tax" ? "100.00" : null,
+        total: field === "tax" ? "200.00" : "100.00",
+      };
+      const r = normaliseExtraction(raw, TODAY);
+      expect(r.extraction.items.map((i) => i.name)).toEqual([name]);
+      expect(r.warnings.join(" ")).not.toMatch(/Left out/);
+      expect(r.warnings).toContain(`"${name}" has the same amount as the printed ${field}: check it isn't a repeat of it`);
+    });
+
+    it("a single genuine item that equals the total still reconciles", () => {
+      const raw = {
+        ...validRaw(),
+        items: [{ name: "Total Gym pass", quantity: 1, unit_price: "100.00", total: "100.00" }],
+        subtotal: "100.00", tax: null, total: "100.00",
+      };
+      expect(normaliseExtraction(raw, TODAY).totalsCheck).toMatchObject({ status: "match", subtotalMatches: true });
     });
   });
 

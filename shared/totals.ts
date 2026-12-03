@@ -9,8 +9,11 @@ const toSafe = (b: bigint): number | null => (b >= MIN && b <= MAX ? Number(b) :
 /**
  * Lines printed after the subtotal on Singapore receipts (service charge, cash rounding). When they come
  * last in the items, the printed subtotal is compared with the items before them too (Task 5 live scans).
+ * The whole name must be the adjustment label ("SVC CHG 10%", "10% Service Charge", "Rounding Adj."):
+ * a product that merely contains the word is merchandise (Codex task-05 S3).
  */
-const AFTER_SUBTOTAL = /\b(?:service\s*charge|svc\.?\s*chg|rounding)\b/i;
+const AFTER_SUBTOTAL =
+  /^\s*(?:(?:\d+(?:\.\d+)?\s*%\s*)?(?:service\s*charge|svc\.?\s*chg\.?)(?:\s*\(?\s*\d+(?:\.\d+)?\s*%\s*\)?)?|(?:cash\s+)?rounding(?:\s*adj(?:ustment|\.)?)?)\s*:?\s*$/i;
 
 const TOO_LARGE = "Amounts are too large or not whole cents, so they can't be checked exactly.";
 
