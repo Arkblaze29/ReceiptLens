@@ -3,7 +3,7 @@
 import type { Category } from '../../../shared/categories'
 import { parseMoneyInput, parseOptionalMoneyInput } from '../../../shared/money'
 import { checkTotals } from '../../../shared/totals'
-import type { LineItem, ReceiptInput, ScanResult, TotalsCheck } from '../../../shared/types'
+import type { LineItem, Receipt, ReceiptInput, ScanResult, TotalsCheck } from '../../../shared/types'
 
 export const MAX_ITEMS = 200
 const MAX_TEXT = 200
@@ -54,6 +54,15 @@ export function centsText(cents: number | null): string {
   return `${cents < 0 ? '-' : ''}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`
 }
 
+const itemDrafts = (items: LineItem[]): ItemDraft[] =>
+  items.map((i) => ({
+    ...blankItem(),
+    name: i.name ?? '',
+    quantity: i.quantity === null ? '' : String(i.quantity),
+    unitPrice: centsText(i.unitPriceCents),
+    total: centsText(i.totalCents),
+  }))
+
 export function draftFromScan(scan: ScanResult): ReceiptDraft {
   const e = scan.extraction
   return {
@@ -66,14 +75,25 @@ export function draftFromScan(scan: ScanResult): ReceiptDraft {
     subtotal: centsText(e.subtotalCents),
     tax: centsText(e.taxCents),
     total: centsText(e.totalCents),
-    items: e.items.map((i) => ({
-      ...blankItem(),
-      name: i.name ?? '',
-      quantity: i.quantity === null ? '' : String(i.quantity),
-      unitPrice: centsText(i.unitPriceCents),
-      total: centsText(i.totalCents),
-    })),
+    items: itemDrafts(e.items),
     imageId: scan.imageId,
+  }
+}
+
+/** For editing a saved receipt: what was stored, including its category, note and photo. */
+export function draftFromReceipt(r: Receipt): ReceiptDraft {
+  return {
+    merchant: r.merchant ?? '',
+    date: r.date ?? '',
+    currency: r.currency,
+    category: r.category,
+    paymentMethod: r.paymentMethod ?? '',
+    note: r.note ?? '',
+    subtotal: centsText(r.subtotalCents),
+    tax: centsText(r.taxCents),
+    total: centsText(r.totalCents),
+    items: itemDrafts(r.items),
+    imageId: r.imageId,
   }
 }
 

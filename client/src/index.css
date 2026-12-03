@@ -207,6 +207,113 @@ img { max-width: 100%; display: block; }
 
 .saved p { font-size: 1.125rem; }
 
+/* Shared bits for the list, detail and dashboard (Task 9) */
+.muted { color: var(--ink-soft); font-size: 0.875rem; margin: 0 0 0.5rem; }
+.section-title { font-size: 1rem; margin: 1.5rem 0 0.5rem; }
+.empty { padding: 1rem 0; }
+.empty p { margin: 0 0 0.75rem; }
+.btn--danger { background: var(--error); border-color: var(--error); color: #fff; }
+.confirm { padding: 0.75rem 1rem; margin: 0 0 1rem; border-left: 4px solid var(--error); background: var(--paper); }
+.confirm p { margin: 0; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Section tabs under the name: ink underline marks where you are. */
+.masthead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; }
+.tabs { display: flex; gap: 0.25rem; }
+.tabs__tab {
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0.25rem 0.625rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.tabs__tab[aria-current='page'] { color: var(--ink); border-bottom-color: var(--ink); }
+
+/* Receipt rows: shop and meta on the left, amount on the right in tabular figures. */
+.rows { list-style: none; margin: 0 0 1.25rem; padding: 0.25rem 1rem 0.75rem; }
+.rows li + li { border-top: 1px dotted var(--rule); }
+.row {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 56px;
+  padding: 0.5rem 0;
+  cursor: pointer;
+}
+.row:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.row__main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.row__name { font-weight: 700; overflow-wrap: anywhere; }
+.row__meta { font-size: 0.8125rem; color: var(--ink-soft); }
+.row__amount { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row__amount--none { font-weight: 400; color: var(--ink-soft); font-style: italic; }
+
+.reset { margin-top: 2rem; padding-top: 0.5rem; border-top: 1px solid var(--rule); }
+.reset .section-title { margin-top: 0.5rem; }
+
+/* Detail */
+.detail .page-title { overflow-wrap: anywhere; }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 0.75rem; margin: 0 0 1rem; }
+.facts dt,
+.sums dt { font-size: 0.8125rem; font-weight: 600; color: var(--ink-soft); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.lines { width: 100%; border-collapse: collapse; border-top: 1px dashed var(--rule); border-bottom: 1px dashed var(--rule); margin-bottom: 0.75rem; }
+.lines th { font-size: 0.8125rem; color: var(--ink-soft); text-align: left; padding: 0.5rem 0 0.25rem; }
+.lines td { padding: 0.25rem 0; vertical-align: top; overflow-wrap: anywhere; }
+.lines .num { text-align: right; font-variant-numeric: tabular-nums; padding-left: 0.75rem; white-space: nowrap; }
+.sums { max-width: 14rem; margin: 0 0 0.75rem auto; }
+.sums div { display: flex; justify-content: space-between; gap: 1rem; }
+.sums dd { margin: 0; font-variant-numeric: tabular-nums; }
+.sums__total { font-weight: 700; border-top: 1px solid var(--ink); margin-top: 0.25rem; padding-top: 0.25rem; }
+.sums__total dt { color: var(--ink); }
+.detail__note { margin: 0.75rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Dashboard */
+.ranges { display: inline-flex; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; margin-bottom: 1rem; }
+.ranges__option {
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0.25rem 0.75rem;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+.ranges__option + .ranges__option { border-left: 2px solid var(--ink); }
+.ranges__option[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+
+.total-card__label { margin: 0; font-weight: 600; color: var(--ink-soft); }
+.total-card__amount { margin: 0.125rem 0 0.25rem; font-size: 2.5rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.total-card .hint { margin: 0.25rem 0 0; }
+
+.bars { list-style: none; margin: 0; padding: 0; }
+.bars__row { display: grid; grid-template-columns: 1fr auto; gap: 0.125rem 0.75rem; margin-bottom: 0.625rem; }
+.bars__label { font-weight: 600; }
+.bars__amount { font-variant-numeric: tabular-nums; }
+.bars__track { grid-column: 1 / -1; height: 0.75rem; background: var(--paper); box-shadow: inset 0 0 0 1px var(--rule); }
+.bars__fill { display: block; height: 100%; background: var(--ink); }
+
+.merchants { margin: 0; padding-left: 1.25rem; }
+.merchants li { padding: 0.25rem 0; }
+.merchants__name { font-weight: 600; overflow-wrap: anywhere; }
+.merchants__amount { float: right; font-variant-numeric: tabular-nums; margin-left: 0.75rem; }
+
 @media (min-width: 40rem) {
   .item { grid-template-columns: 1fr 4rem 6rem 6rem auto; align-items: end; }
   .item__name { grid-column: auto; }

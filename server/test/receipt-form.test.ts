@@ -6,13 +6,14 @@ import {
   blankItem,
   centsText,
   checkDraft,
+  draftFromReceipt,
   draftFromScan,
   emptyDraft,
   groupWarnings,
   withoutUnpricedItems,
   type ReceiptDraft,
 } from "../../client/src/lib/receiptForm.ts";
-import type { ScanResult } from "../../shared/types.js";
+import type { Receipt, ScanResult } from "../../shared/types.js";
 import { receiptInputSchema } from "../src/lib/validate.js";
 
 const scan = (over: Partial<ScanResult["extraction"]> = {}): ScanResult => ({
@@ -202,5 +203,45 @@ describe("quantity overflow (review task-08 S2)", () => {
   it("valid fractional and blank quantities still pass", () => {
     expect(checkDraft(withQty("0.5")).input?.items[0].quantity).toBe(0.5);
     expect(checkDraft(withQty("")).input?.items[0].quantity).toBeNull();
+  });
+});
+
+describe("draftFromReceipt (edit a saved receipt, Task 9)", () => {
+  const saved: Receipt = {
+    id: "r1",
+    createdAt: "2026-12-01T02:00:00.000Z",
+    merchant: "Kopi Corner (Demo)",
+    date: "2026-12-02",
+    currency: "MYR",
+    items: [
+      { name: "Kopi C", quantity: 2, unitPriceCents: 180, totalCents: 360 },
+      { name: null, quantity: null, unitPriceCents: null, totalCents: -5 },
+    ],
+    subtotalCents: null,
+    taxCents: 0,
+    totalCents: null,
+    paymentMethod: null,
+    category: "Dining",
+    imageId: "0b6f5a3e-1c2d-4e5f-8a9b-0c1d2e3f4a5b.png",
+    note: "Fictional",
+  };
+  const { id: _id, createdAt: _createdAt, ...asInput } = saved;
+
+  it("saving an unchanged edit sends back exactly what was stored, nulls and zero kept apart", () => {
+    const c = checkDraft(draftFromReceipt(saved));
+    expect(c.errors).toEqual({});
+    expect(c.input).toEqual(asInput);
+  });
+
+  it("keeps the saved category, currency, note and photo instead of re-suggesting", () => {
+    expect(draftFromReceipt(saved)).toMatchObject({ category: "Dining", currency: "MYR", note: "Fictional", imageId: saved.imageId });
+  });
+
+  it("a receipt saved without a total still shows the blank-total hint", () => {
+    expect(checkDraft(draftFromReceipt(saved)).blankTotal).toBe(true);
+  });
+
+  it("the stored fields pass the server's own validation after the round trip", () => {
+    expect(receiptInputSchema.safeParse(checkDraft(draftFromReceipt(saved)).input).success).toBe(true);
   });
 });

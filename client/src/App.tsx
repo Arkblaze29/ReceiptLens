@@ -1,12 +1,15 @@
 import { useRef, useState } from 'react'
-import type { Receipt, ScanResult } from '../../shared/types'
+import type { Receipt, ReceiptInput, ScanResult } from '../../shared/types'
 import { formatCents } from '../../shared/money'
+import { Dashboard } from './components/Dashboard'
 import { DemoNotice } from './components/DemoNotice'
+import { ReceiptDetail } from './components/ReceiptDetail'
 import { ReceiptForm } from './components/ReceiptForm'
+import { ReceiptList } from './components/ReceiptList'
 import { Upload } from './components/Upload'
 import { api, ApiFailure } from './lib/api'
 import { createLatest, runLatest } from './lib/latest'
-import { draftFromScan, emptyDraft } from './lib/receiptForm'
+import { draftFromReceipt, draftFromScan, emptyDraft } from './lib/receiptForm'
 
 type View =
   | { name: 'start' }
@@ -15,6 +18,19 @@ type View =
   | { name: 'verify'; scan: ScanResult; preview: string }
   | { name: 'manual' }
   | { name: 'saved'; receipt: Receipt }
+  | { name: 'receipts' }
+  | { name: 'detail'; receipt: Receipt }
+  | { name: 'edit'; receipt: Receipt }
+  | { name: 'dashboard' }
+
+type Tab = 'scan' | 'receipts' | 'dashboard'
+const TABS: { tab: Tab; label: string; view: View }[] = [
+  { tab: 'scan', label: 'Scan', view: { name: 'start' } },
+  { tab: 'receipts', label: 'Receipts', view: { name: 'receipts' } },
+  { tab: 'dashboard', label: 'Dashboard', view: { name: 'dashboard' } },
+]
+const tabOf = (v: View): Tab =>
+  v.name === 'dashboard' ? 'dashboard' : v.name === 'receipts' || v.name === 'detail' || v.name === 'edit' ? 'receipts' : 'scan'
 
 export default function App() {
   const [view, setView] = useState<View>({ name: 'start' })
@@ -49,11 +65,25 @@ export default function App() {
   }
 
   // A save error is thrown back to the form, which shows it; success moves on only if the user is still here.
-  const saved = async (input: Parameters<typeof api.createReceipt>[0]) => {
+  const saved = async (input: ReceiptInput) => {
     const token = latest.begin()
     const receipt = await api.createReceipt(input)
     if (latest.isCurrent(token)) setView({ name: 'saved', receipt })
   }
+
+  // Edit and delete follow the same rule: errors go back to the screen that asked, success moves on only if the
+  // user hasn't gone elsewhere meanwhile.
+  const updated = async (id: string, input: ReceiptInput) => {
+    const token = latest.begin()
+    const receipt = await api.updateReceipt(id, input)
+    if (latest.isCurrent(token)) setView({ name: 'detail', receipt })
+  }
+  const deleted = async (id: string) => {
+    const token = latest.begin()
+    await api.deleteReceipt(id)
+    if (latest.isCurrent(token)) setView({ name: 'receipts' })
+  }
+  const open = (receipt: Receipt) => go({ name: 'detail', receipt })
 
   return (
     <div className="app">
@@ -61,6 +91,19 @@ export default function App() {
         <button type="button" className="masthead__name" onClick={() => go({ name: 'start' })}>
           ReceiptLens
         </button>
+        <nav className="tabs" aria-label="Sections">
+          {TABS.map((t) => (
+            <button
+              key={t.tab}
+              type="button"
+              className="tabs__tab"
+              aria-current={tabOf(view) === t.tab ? 'page' : undefined}
+              onClick={() => go(t.view)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
       </header>
       <DemoNotice />
 
@@ -120,11 +163,44 @@ export default function App() {
               {view.receipt.totalCents !== null && `, ${formatCents(view.receipt.totalCents, view.receipt.currency)}`}
               {view.receipt.date && ` on ${view.receipt.date}`}.
             </p>
-            <button type="button" className="btn btn--primary" onClick={() => go({ name: 'start' })}>
-              Scan another
-            </button>
+            <div className="alert__actions">
+              <button type="button" className="btn btn--primary" onClick={() => go({ name: 'start' })}>
+                Scan another
+              </button>
+              <button type="button" className="btn" onClick={() => go({ name: 'dashboard' })}>
+                See the dashboard
+              </button>
+            </div>
           </section>
         )}
+
+        {view.name === 'receipts' && <ReceiptList onOpen={open} onScan={() => go({ name: 'start' })} />}
+
+        {view.name === 'detail' && (
+          <ReceiptDetail
+            key={view.receipt.id}
+            receipt={view.receipt}
+            onEdit={() => go({ name: 'edit', receipt: view.receipt })}
+            onDelete={() => deleted(view.receipt.id)}
+            onBack={() => go({ name: 'receipts' })}
+          />
+        )}
+
+        {view.name === 'edit' && (
+          <>
+            <h1 className="page-title">Edit receipt</h1>
+            <ReceiptForm
+              key={view.receipt.id}
+              initial={draftFromReceipt(view.receipt)}
+              photoUrl={view.receipt.imageId ? api.imageUrl(view.receipt.imageId) : null}
+              submitLabel="Save changes"
+              onSave={(input) => updated(view.receipt.id, input)}
+              onCancel={() => go({ name: 'detail', receipt: view.receipt })}
+            />
+          </>
+        )}
+
+        {view.name === 'dashboard' && <Dashboard onOpen={open} onScan={() => go({ name: 'start' })} />}
       </main>
     </div>
   )
