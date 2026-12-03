@@ -1,6 +1,7 @@
 // Upload handling and the image-ID contract (review task-00 S1). Every filesystem access to an uploaded
 // image goes through imagePath(), which only accepts server-generated IDs.
 import { randomUUID } from "node:crypto";
+import { mkdir, open, rm } from "node:fs/promises";
 import path from "node:path";
 import multer from "multer";
 import type { RequestHandler } from "express";
@@ -39,6 +40,36 @@ export function newImageId(mime: ImageMime): string {
 /** The file path for an image ID, or null if the ID isn't one we could have generated. */
 export function imagePath(uploadsDir: string, id: string): string | null {
   return IMAGE_ID_RE.test(id) ? path.join(uploadsDir, id) : null;
+}
+
+/**
+ * Creates `file` exclusively and writes all of `data` (review task-04 S1). If writing or closing fails
+ * after the file was created, the file is ours, so it is removed before the original error is rethrown.
+ * EEXIST (or any failure to create) touches nothing: an existing file belongs to an earlier write.
+ * If removal itself fails, one fixed line is logged and the partial file stays.
+ */
+export async function writeNewFile(file: string, data: Buffer): Promise<void> {
+  const handle = await open(file, "wx");
+  let closed = false;
+  try {
+    await handle.writeFile(data);
+    closed = true; // whether close succeeds or throws, don't try to close twice
+    await handle.close();
+  } catch (e) {
+    if (!closed) await handle.close().catch(() => {}); // never leak the file handle
+    await rm(file, { force: true }).catch(() => {
+      console.error(`Could not remove a partly written image: ${path.basename(file)}`);
+    });
+    throw e;
+  }
+}
+
+/** Stores a scanned image as uploads/<imageId>, creating the folder if needed. */
+export async function saveImage(uploadsDir: string, imageId: string, data: Buffer): Promise<void> {
+  const file = imagePath(uploadsDir, imageId);
+  if (!file) throw new Error("saveImage: not a generated image id");
+  await mkdir(uploadsDir, { recursive: true });
+  await writeNewFile(file, data);
 }
 
 const parseSingleImage = multer({

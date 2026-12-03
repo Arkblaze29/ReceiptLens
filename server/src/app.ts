@@ -20,13 +20,15 @@ export function createApp(deps: AppDeps): Express {
   app.disable("x-powered-by");
   // Render sits behind one proxy hop; req.ip (used by the scan rate limit) is then the client's address.
   app.set("trust proxy", 1);
-  app.use(express.json({ limit: "1mb" }));
-
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true, model: deps.model });
   });
 
+  // Before any body parser: the scan limiters must run before JSON or multipart parsing (review task-04 S2).
+  // POST /api/scan never JSON-parses; other requests fall through to the JSON parser below.
   app.use("/api", scanRouter(deps));
+
+  app.use(express.json({ limit: "1mb" }));
 
   // Any other /api path is a JSON 404, never an HTML page.
   app.use("/api", (req, _res, next) => {

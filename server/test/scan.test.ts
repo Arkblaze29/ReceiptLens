@@ -282,6 +282,42 @@ describe("POST /api/scan", () => {
     expect((await upload(app, PNG)).status).toBe(429);
   });
 
+  // Review task-04 S2: no body parser (JSON included) runs before the scan limiters.
+  it("malformed and oversized JSON sent to /api/scan uses up the scan allowance", async () => {
+    const { app, scanner } = await setup(undefined, { scanLimits: { perMinute: 2, perDay: 60 } });
+    const malformed = await request(app).post("/api/scan").set("Content-Type", "application/json").send("{not json");
+    expect(malformed.status).toBe(400);
+    expect(malformed.body.error.code).toBe("NO_FILE"); // never parsed as JSON on this route
+    // The route never reads a non-multipart body, so for a 2 MB body the server answers before the
+    // client has finished sending, and the client may see the 400 or a connection reset. Either way
+    // the request has been counted.
+    const oversized = await request(app)
+      .post("/api/scan")
+      .set("Content-Type", "application/json")
+      .send(JSON.stringify({ x: "y".repeat(2 * 1024 * 1024) }))
+      .then(
+        (res) => ({ status: res.status, code: res.body?.error?.code as string | undefined }),
+        (err: NodeJS.ErrnoException) => ({ status: 0, code: err.code }),
+      );
+    expect([
+      { status: 400, code: "NO_FILE" },
+      { status: 0, code: "ECONNRESET" },
+      { status: 0, code: "EPIPE" },
+    ]).toContainEqual(oversized);
+    // Allowance used up: the next request is refused before any parsing, JSON or multipart.
+    const blockedJson = await request(app).post("/api/scan").set("Content-Type", "application/json").send("{not json");
+    expect(blockedJson.status).toBe(429);
+    expect(blockedJson.body.error.code).toBe("SCAN_LIMIT");
+    const blockedUpload = await upload(app, PNG);
+    expect(blockedUpload.status).toBe(429);
+    expect(scanner).not.toHaveBeenCalled();
+    // Other routes are unaffected and still JSON-parse with the usual errors.
+    expect((await request(app).get("/api/health")).status).toBe(200);
+    const other = await request(app).post("/api/nope").set("Content-Type", "application/json").send("{not json");
+    expect(other.status).toBe(400);
+    expect(other.body.error.code).toBe("BAD_JSON");
+  });
+
   it("the daily limit applies separately (configurable)", async () => {
     const { app } = await setup(undefined, { scanLimits: { perMinute: 100, perDay: 2 } });
     expect((await upload(app, PNG)).status).toBe(200);

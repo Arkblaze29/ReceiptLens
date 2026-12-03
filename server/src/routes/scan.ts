@@ -1,9 +1,8 @@
-import { mkdir, writeFile } from "node:fs/promises";
 import { Router, type RequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
 import { HttpError } from "../errors.js";
 import { normaliseExtraction, ScanError, type ScanErrorCode, type ScanFn } from "../lib/gemini.js";
-import { imagePath, newImageId, sniffImageType, uploadImage } from "../lib/upload.js";
+import { newImageId, saveImage, sniffImageType, uploadImage } from "../lib/upload.js";
 import { singaporeToday } from "../lib/time.js";
 import type { ScanResult } from "../../../shared/types.js";
 
@@ -39,7 +38,8 @@ function scanLimiter(windowMs: number, limit: number, message: string): RequestH
 
 /**
  * POST /api/scan: rate limit → parse one image into memory → check magic bytes → Gemini →
- * normalise → only then write the image to uploads/<imageId>. Any failure leaves nothing on disk.
+ * normalise → only then write the image to uploads/<imageId>. Failures before the write never touch
+ * disk; a failed write removes its own partial file (it can still answer 500, with the fixed body).
  */
 export function scanRouter(deps: { scanReceipt: ScanFn; uploadsDir: string; scanLimits?: ScanLimits }): Router {
   const limits = deps.scanLimits ?? DEFAULT_SCAN_LIMITS;
@@ -75,8 +75,7 @@ export function scanRouter(deps: { scanReceipt: ScanFn; uploadsDir: string; scan
       }
 
       const imageId = newImageId(mime);
-      await mkdir(deps.uploadsDir, { recursive: true });
-      await writeFile(imagePath(deps.uploadsDir, imageId)!, file.buffer, { flag: "wx" });
+      await saveImage(deps.uploadsDir, imageId, file.buffer); // a failed write cleans up after itself
 
       const body: ScanResult = {
         extraction: scan.extraction,
