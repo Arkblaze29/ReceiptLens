@@ -32,6 +32,7 @@ type Loaded = { receipts: Receipt[] } | { error: string }
 /** All saved receipts, newest first (the server's order), and the demo reset. */
 export function ReceiptList({ onOpen, onScan }: { onOpen: (r: Receipt) => void; onScan: () => void }) {
   const latest = useLatest()
+  const resetLatest = useLatest()
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [reset, setReset] = useState<'idle' | 'confirm' | 'running' | 'done' | { error: string }>('idle')
@@ -45,13 +46,16 @@ export function ReceiptList({ onOpen, onScan }: { onOpen: (r: Receipt) => void; 
     )
   }, [latest, attempt])
 
-  // A reset is the newest request, so a list load still in flight can't bring the old receipts back.
+  // The reset has its own tracker, so a list retry pressed meanwhile can't strand it (review task-09 S1); it is
+  // dropped only if the user leaves the screen. When it succeeds, every list load still in flight is made stale,
+  // whether it started before the reset or during it, so the reset's list is what stays on screen.
   const runReset = () => {
     setReset('running')
     void runLatest(
-      latest,
+      resetLatest,
       () => api.resetDemo(),
       (receipts) => {
+        latest.invalidate()
         setLoaded({ receipts })
         setReset('done')
       },

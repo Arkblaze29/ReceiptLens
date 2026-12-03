@@ -54,11 +54,26 @@ export function centsText(cents: number | null): string {
   return `${cents < 0 ? '-' : ''}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`
 }
 
+/**
+ * A quantity as plain decimal text the form accepts back unchanged: 1e-7 → "0.0000001", 1e21 → "1000000000000000000000"
+ * (review task-09 S2). Only moves the decimal point in the shortest form String() gives, so Number(text) === q.
+ */
+export function quantityText(q: number): string {
+  const s = String(q)
+  const m = /^(\d+)(?:\.(\d+))?e([+-]\d+)$/.exec(s)
+  if (!m) return s
+  const [, whole, frac = '', exp] = m as unknown as [string, string, string | undefined, string]
+  const digits = whole + frac
+  const point = whole.length + Number(exp)
+  // String() uses exponents only below 1e-6 or from 1e21, so the point always falls outside the digits.
+  return point <= 0 ? `0.${'0'.repeat(-point)}${digits}` : digits + '0'.repeat(point - digits.length)
+}
+
 const itemDrafts = (items: LineItem[]): ItemDraft[] =>
   items.map((i) => ({
     ...blankItem(),
     name: i.name ?? '',
-    quantity: i.quantity === null ? '' : String(i.quantity),
+    quantity: i.quantity === null ? '' : quantityText(i.quantity),
     unitPrice: centsText(i.unitPriceCents),
     total: centsText(i.totalCents),
   }))

@@ -264,3 +264,94 @@ describe('reset demo data', () => {
     expect(rows()).toHaveLength(1)
   })
 })
+
+describe('a list retry during a reset (review task-09 S1)', () => {
+  const fail = json(500, { error: { code: 'INTERNAL', message: 'Something went wrong.' } })
+  const resetPanelSettled = () => {
+    expect(screen.queryByRole('button', { name: 'Resetting…' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Reset demo data' })).toBeTruthy()
+  }
+  const startResetThenRetry = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Reset demo data' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, reset' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  }
+
+  it("a retry that answers first doesn't strand the reset; the reset's list replaces it", async () => {
+    const reset = held()
+    const calls = stubFetch({ 'GET /api/receipts': [fail, json(200, [kopi])], 'POST /api/demo/reset': reset.promise })
+    await openList()
+    startResetThenRetry()
+    await flush()
+    expect(rows()).toHaveLength(1)
+
+    await act(async () => {
+      reset.release(json(200, seedFour))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(['GET /api/receipts', 'POST /api/demo/reset', 'GET /api/receipts'])
+    expect(rows()).toHaveLength(4)
+    expect(screen.getByRole('status').textContent).toContain('Demo data restored')
+    resetPanelSettled()
+  })
+
+  it('a retry that answers after the reset finished doesn\'t bring the old list back', async () => {
+    const reset = held()
+    const retry = held()
+    stubFetch({ 'GET /api/receipts': [fail, retry.promise], 'POST /api/demo/reset': reset.promise })
+    await openList()
+    startResetThenRetry()
+    await act(async () => {
+      reset.release(json(200, seedFour))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    await act(async () => {
+      retry.release(json(200, [kopi]))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    expect(rows()).toHaveLength(4)
+    resetPanelSettled()
+  })
+
+  it('a reset that fails after a retry shows its error, settles, and reloads the list', async () => {
+    const reset = held()
+    const calls = stubFetch({
+      'GET /api/receipts': [fail, json(200, [kopi]), json(200, [odd])],
+      'POST /api/demo/reset': reset.promise,
+    })
+    await openList()
+    startResetThenRetry()
+    await flush()
+    await act(async () => {
+      reset.release(json(500, { error: { code: 'INTERNAL', message: 'Reset broke.' } }))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    await flush()
+    expect(screen.getByRole('alert').textContent).toContain('Reset broke.')
+    resetPanelSettled()
+    expect(calls.filter((c) => c.method === 'GET')).toHaveLength(3)
+    expect(rows().map((r) => r.textContent)).toEqual([expect.stringContaining('<b>x</b> Mart')])
+  })
+})
+
+describe('editing a receipt with an extreme saved quantity (review task-09 S2)', () => {
+  it('an unrelated change stays savable and the quantity is sent back unchanged', async () => {
+    const tiny = { ...kopi, items: [{ name: 'Dust', quantity: 1e-7, unitPriceCents: null, totalCents: 100 }], totalCents: 100 }
+    const calls = stubFetch({
+      'GET /api/receipts': json(200, [tiny]),
+      [`PUT /api/receipts/${kopi.id}`]: json(200, { ...tiny, note: 'Checked' }),
+    })
+    await openList()
+    fireEvent.click(rows()[0]!)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    fireEvent.change(screen.getByRole('textbox', { name: /^Note/ }), { target: { value: 'Checked' } })
+
+    const save = screen.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement
+    expect(save.disabled).toBe(false)
+    fireEvent.click(save)
+    await flush()
+    const put = calls.find((c) => c.method === 'PUT')!.body as { items: { quantity: number }[]; note: string }
+    expect(put.items[0]!.quantity).toBe(1e-7)
+    expect(put.note).toBe('Checked')
+  })
+})

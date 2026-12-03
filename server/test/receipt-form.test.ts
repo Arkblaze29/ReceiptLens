@@ -10,6 +10,7 @@ import {
   draftFromScan,
   emptyDraft,
   groupWarnings,
+  quantityText,
   withoutUnpricedItems,
   type ReceiptDraft,
 } from "../../client/src/lib/receiptForm.ts";
@@ -243,5 +244,44 @@ describe("draftFromReceipt (edit a saved receipt, Task 9)", () => {
 
   it("the stored fields pass the server's own validation after the round trip", () => {
     expect(receiptInputSchema.safeParse(checkDraft(draftFromReceipt(saved)).input).success).toBe(true);
+  });
+});
+
+describe("saved quantities survive the edit round trip (review task-09 S2)", () => {
+  const withQuantity = (quantity: number): Receipt => ({
+    id: "r1",
+    createdAt: "2026-12-01T02:00:00.000Z",
+    merchant: null,
+    date: null,
+    currency: "SGD",
+    items: [{ name: null, quantity, unitPriceCents: null, totalCents: 100 }],
+    subtotalCents: null,
+    taxCents: null,
+    totalCents: null,
+    paymentMethod: null,
+    category: "Other",
+    imageId: null,
+    note: null,
+  });
+
+  // String() switches to exponent notation below 1e-6 and from 1e21; these sit on and past both edges.
+  const boundaries = [1e-7, 1.5e-7, 5e-324, 1e21, 1.2345e25, 1.7976931348623157e308];
+  const controls = [0.000001, 0.5, 1, 2, 100000000000000000000];
+
+  it.each([...boundaries, ...controls])("%s is written as plain decimal text with the same value", (q) => {
+    const text = quantityText(q);
+    expect(text).toMatch(/^\d+(\.\d+)?$/);
+    expect(Number(text)).toBe(q);
+  });
+
+  it.each([...boundaries, ...controls])("an unchanged edit of quantity %s is valid and sends the same number", (q) => {
+    const c = checkDraft(draftFromReceipt(withQuantity(q)));
+    expect(c.errors).toEqual({});
+    expect(c.input!.items[0]!.quantity).toBe(q);
+  });
+
+  it("user-typed exponent notation is still refused (policy unchanged)", () => {
+    const d = { ...emptyDraft(), items: [{ ...blankItem(), quantity: "1e-7", total: "1.00" }] };
+    expect(checkDraft(d).errors["items.0.quantity"]).toBe("Enter a number above 0");
   });
 });
