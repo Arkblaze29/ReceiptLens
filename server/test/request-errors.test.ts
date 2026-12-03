@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app.js";
+import { baseDeps } from "./helpers.js";
 
 // Review task-01 S1: JSON-parser rejections are client errors with fixed messages, never 500s,
 // and the response never echoes request content or a stack trace.
@@ -17,7 +18,7 @@ function expectSafeError(res: request.Response, status: number, code: string) {
 }
 
 describe("JSON body parser errors", () => {
-  const app = createApp({ model: "test-model" });
+  const app = createApp(baseDeps());
 
   it("oversize JSON body → 413 PAYLOAD_TOO_LARGE", async () => {
     const big = JSON.stringify({ note: MARKER + "x".repeat(1_048_576) });

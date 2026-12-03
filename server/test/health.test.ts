@@ -1,9 +1,10 @@
 import { describe, it, expect } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app.js";
+import { baseDeps } from "./helpers.js";
 
 describe("health", () => {
-  const app = createApp({ model: "gemini-3.5-flash-lite" });
+  const app = createApp(baseDeps({ model: "gemini-3.5-flash-lite" }));
 
   it("GET /api/health returns ok and the model", async () => {
     const res = await request(app).get("/api/health");

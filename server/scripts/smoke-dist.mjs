@@ -27,4 +27,11 @@ assert.equal(scan.extraction.totalCents, 150);
 assert.equal(scan.totalsCheck.status, "match");
 assert.equal(typeof gemini.createGenaiTransport("smoke-test-key"), "function"); // SDK constructs; no request is made
 
-console.log("smoke-dist: OK (stock Node imported and ran dist/shared money, categories, totals and dist gemini)");
+// Task 4: the compiled app (express, multer, express-rate-limit, the scan route) builds under stock Node.
+const { createApp } = await import(new URL("../dist/server/src/app.js", import.meta.url).href);
+const upload = await import(new URL("../dist/server/src/lib/upload.js", import.meta.url).href);
+const app = createApp({ model: "smoke", scanReceipt: async () => ({}), uploadsDir: "unused" });
+assert.equal(typeof app.listen, "function");
+assert.equal(upload.sniffImageType(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), "image/png");
+
+console.log("smoke-dist: OK (stock Node imported and ran dist/shared money, categories, totals and dist gemini, app, upload)");

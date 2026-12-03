@@ -1,5 +1,6 @@
 // Types shared by client and server. Money is always integer cents.
-export type { Category } from "./categories.js";
+import type { Category } from "./categories.js";
+export type { Category };
 
 /** Every API error response has this shape. */
 export interface ApiError {
@@ -47,4 +48,14 @@ export interface Extraction {
   taxCents: number | null;
   totalCents: number | null;
   paymentMethod: string | null;
+}
+
+/** Response of POST /api/scan. Nothing is saved as a receipt until the user confirms it. */
+export interface ScanResult {
+  extraction: Extraction;
+  totalsCheck: TotalsCheck;
+  warnings: string[];
+  suggestedCategory: Category;
+  /** Server-generated stored filename `<uuid-v4>.<jpg|png|webp>`. */
+  imageId: string;
 }
