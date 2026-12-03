@@ -28,6 +28,22 @@ Decisions made and bugs fixed, for the README and Devpost write-up. Newest at th
 - **3 Dec — Abandoned photos deleted after an hour (Shang):** a scanned photo that no saved receipt uses is deleted once it is an hour old (checked every 10 minutes), so photos people walked away from aren't kept longer than needed. It shares the save lock, so a photo is never deleted while a save is claiming it.
 - **3 Dec — Screen tests (Shang):** the client now has its own test runner (Vitest with a jsdom page and Testing Library), so screens are tested by clicking through them, not only by hand in the browser. First use: a late scan or save can't replace what the user moved on to. Dev-only; nothing is added to what users download.
 - **4 Dec — Receipts, detail and dashboard (Task 9):** the dashboard always says why a receipt isn't in the totals ("1 receipt has no total and isn't counted", "… in another currency isn't counted. Amounts are never converted to SGD."), and a blank total reads "No total", never $0.00. Category bars are plain CSS, no chart library. Delete and "Reset demo data" each ask first in place on the page, stating what will be lost (the reset says it affects everyone using the shared demo). Editing reuses the verify form, so the same checks apply. A slow answer can't overwrite a newer screen: switching from "This month" to "Last month" never shows this month's figures under last month's label.
+- **4 Dec — Production serving (Task 10):** one Express process serves the API and the built app. Hashed files under `assets/` are cached for a year; the page itself is revalidated on every visit, so a redeploy shows at once. Any page path gets the app; a missing file, a dotfile, a path that tries to leave the build folder, or anything under `/api` gets the usual JSON 404, never the app page.
+- **4 Dec — Client address behind Render's proxy (Task 10):** the per-IP scan limit needs the real client address. Render doesn't document how many proxies sit in front of a service, and it is reported to *append* to a client-sent `X-Forwarded-For` rather than replace it, so a client can plant fake entries on the left. The server reads the entry the outermost trusted proxy added (`TRUST_PROXY_HOPS`, default 1, a whole number 0–5); `true` is refused because it would trust the forgeable leftmost entry. The hop count is checked on the live service (below), not assumed.
+- **4 Dec — Node version on Render (Task 10):** `engines` is now `>=24 <25`. Render picks Node from `engines` when nothing else is set, and an open range like `>=24` would resolve to the newest release, whatever its major version.
+
+## Deploying on Render (Task 10)
+Free web service, region Singapore. `render.yaml` holds the same settings for a Blueprint.
+- **Build command:** `npm run install:all && npm run build`. **Start command:** `npm start`. **Health check path:** `/api/health`.
+- **Environment:** `GEMINI_API_KEY` (Shang sets it in Render; never committed), `TRUST_PROXY_HOPS=1`. Render sets `PORT` itself.
+- **Free plan:** sleeps after 15 minutes idle (about a minute to wake); the disk is ephemeral, so receipts and photos reset on sleep, restart or redeploy, and the 4 fictional receipts come back. The app says so on every page.
+
+**Render client address check** (once after the first deploy; done when the result is recorded here):
+1. In Render, add `DEBUG_CLIENT_IP=1` and redeploy.
+2. From a laptop: `curl.exe -s https://<service>.onrender.com/api/debug/client-ip`. From a phone on mobile data, open the same address. The two `ip` values should differ, and each should be that device's own public address.
+3. Forge a header: `curl.exe -s -H "X-Forwarded-For: 203.0.113.9" https://<service>.onrender.com/api/debug/client-ip`. `ip` must still be the laptop's address, never `203.0.113.9`; `forwardedFor` shows what Render passed on.
+4. If `ip` is the same internal address for both devices, there are more proxies than `TRUST_PROXY_HOPS` says: raise it by one and repeat, but never to a value where step 3 shows `203.0.113.9`.
+5. Remove `DEBUG_CLIENT_IP`, redeploy, and check that the address now answers a JSON 404.
 
 ## Bugs fixed
 - **2 Dec — Built shared code couldn't run in Node (found by Codex, task-02 B1):** `shared/` compiled as CommonJS but ran under the server's ESM package scope (`exports is not defined`). Tests and Vite didn't catch it because they run TypeScript source. Fixed with `shared/package.json` (`"type": "module"`); every server build now runs a plain-Node smoke check of `dist/`.

@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { createApp } from "./app.js";
+import { parseDebugFlag, parseTrustProxyHops } from "./lib/config.js";
 import { createLock } from "./lib/lock.js";
 import { createStore } from "./lib/store.js";
 import { startPhotoSweep, sweepAbandonedPhotos } from "./lib/sweep.js";
@@ -42,6 +43,24 @@ const store = createStore(dataDir, path.join(dataDir, "seed.json"));
 const imageLock = createLock();
 startPhotoSweep(() => sweepAbandonedPhotos({ store, uploadsDir, lock: imageLock }));
 
-createApp({ model: PRIMARY_MODEL, scanReceipt, uploadsDir, store, receiptHooks: { lock: imageLock } }).listen(port, () => {
-  console.log(`ReceiptLens API listening on http://localhost:${port}`);
+// The built client, when there is one (npm run build). In development Vite serves the client instead.
+const builtClient = path.join(repoRoot, "client", "dist");
+const clientDist = existsSync(path.join(builtClient, "index.html")) ? builtClient : undefined;
+if (!clientDist) console.warn("client/dist not built: serving the API only.");
+
+const trustProxyHops = parseTrustProxyHops(process.env.TRUST_PROXY_HOPS);
+const debugClientIp = parseDebugFlag(process.env.DEBUG_CLIENT_IP);
+if (debugClientIp) console.warn("DEBUG_CLIENT_IP=1: GET /api/debug/client-ip is on. Turn it off after checking.");
+
+createApp({
+  model: PRIMARY_MODEL,
+  scanReceipt,
+  uploadsDir,
+  store,
+  receiptHooks: { lock: imageLock },
+  clientDist,
+  trustProxyHops,
+  debugClientIp,
+}).listen(port, () => {
+  console.log(`ReceiptLens listening on http://localhost:${port} (${clientDist ? "app and API" : "API only"}, trust proxy ${trustProxyHops})`);
 });

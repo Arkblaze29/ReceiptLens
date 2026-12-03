@@ -48,10 +48,32 @@ try {
   assert.deepEqual(await sweepAbandonedPhotos({ store, uploadsDir: join(smokeDir, "no-uploads"), lock: createLock() }), []);
   const app = createApp({ model: "smoke", scanReceipt: async () => ({}), uploadsDir: "unused", store });
   assert.equal(typeof app.listen, "function");
+
+  // Task 10: the compiled app serves a built client and keeps JSON errors for /api, over a real socket.
+  const { writeFile } = await import("node:fs/promises");
+  const { parseTrustProxyHops } = await import(new URL("../dist/server/src/lib/config.js", import.meta.url).href);
+  assert.equal(parseTrustProxyHops(undefined), 1);
+  assert.throws(() => parseTrustProxyHops("true"));
+  await writeFile(join(smokeDir, "index.html"), "<!doctype html><p>smoke page");
+  const served = createApp({ model: "smoke", scanReceipt: async () => ({}), uploadsDir: "unused", store, clientDist: smokeDir });
+  const server = await new Promise((resolve) => {
+    const s = served.listen(0, "127.0.0.1", () => resolve(s));
+  });
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const page = await fetch(`${base}/dashboard`);
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /smoke page/);
+    const api = await fetch(`${base}/api/nope`);
+    assert.equal(api.status, 404);
+    assert.equal((await api.json()).error.code, "NOT_FOUND");
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 } finally {
   await rm(smokeDir, { recursive: true, force: true });
 }
 assert.equal(parseReceiptInput({ totalCents: 1.5 }).ok, false);
 assert.equal(upload.sniffImageType(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), "image/png");
 
-console.log("smoke-dist: OK (stock Node imported and ran dist/shared money, categories, totals and dist gemini, app, upload, store, validate, stats, sweep)");
+console.log("smoke-dist: OK (stock Node imported and ran dist/shared money, categories, totals and dist gemini, app, upload, store, validate, stats, sweep, config, and served a client page over a socket)");

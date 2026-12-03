@@ -1,0 +1,24 @@
+# Render Blueprint: one free web service. Express serves /api/* and the built React app (Shang, 2 Dec).
+# Field names checked against render.com/docs/blueprint-spec on 4 Dec 2026.
+# Free plan: the disk is ephemeral, so receipts and photos reset when the service sleeps (15 min idle),
+# restarts or redeploys; the server re-seeds the 4 fictional receipts on start. The UI says so.
+services:
+  - type: web
+    name: receiptlens
+    runtime: node
+    plan: free
+    region: singapore
+    # Node: package.json "engines" ">=24 <25" (Render's documented fallback when NODE_VERSION/.node-version are unset).
+    # Both packages need their devDependencies (TypeScript, Vite) to build; Render sets NODE_ENV=production
+    # only at runtime, so npm ci installs them.
+    buildCommand: npm run install:all && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      # Set by Shang in the Render dashboard when the Blueprint is created; never committed.
+      - key: GEMINI_API_KEY
+        sync: false
+      # One proxy hop until checked on the live service (NOTES.md, "Render client address check").
+      - key: TRUST_PROXY_HOPS
+        value: "1"
