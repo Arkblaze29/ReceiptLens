@@ -57,6 +57,20 @@ describe("GET /api/debug/client-ip", () => {
     expect(res.body.trustProxyHops).toBe(2);
   });
 
+  it("Render's chain as measured on 4 Dec (forged, client, Cloudflare, Render internal): 3 hops finds the client", async () => {
+    // Documentation addresses in the same positions as the live service's header; the socket is the 3rd hop.
+    const renderChain = "203.0.113.9, 198.51.100.183, 172.64.0.132, 10.0.0.59";
+    const at = (hops: number) =>
+      request(createApp(baseDeps({ debugClientIp: true, trustProxyHops: hops })))
+        .get("/api/debug/client-ip")
+        .set("X-Forwarded-For", renderChain);
+    expect((await at(3)).body.ip).toBe("198.51.100.183");
+    // 1 hop (the old default) picks Render's internal proxy: every user would share one scan limit.
+    expect((await at(1)).body.ip).toBe("10.0.0.59");
+    // One hop too many would trust the forged entry.
+    expect((await at(4)).body.ip).toBe("203.0.113.9");
+  });
+
   it("with 0 hops the header is ignored entirely", async () => {
     const app = createApp(baseDeps({ debugClientIp: true, trustProxyHops: 0 }));
     const res = await request(app).get("/api/debug/client-ip").set("X-Forwarded-For", forged);

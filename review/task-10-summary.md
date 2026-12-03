@@ -87,7 +87,26 @@
   - which Node 24.x Render picks;
   - a fresh-clone `npm run install:all` (it would install packages, which needs Shang's OK; Render's build does exactly this).
 
-## Live part (pending Shang)
+## Live results (4 Dec, in progress)
+- **Deployed from the Blueprint** at https://receiptlens-ps12.onrender.com.
+  - The runtime log shows `listening on http://localhost:10000 (app and API, trust proxy 1)`, so Render's `PORT` was used and the built client was found.
+  - There's no "GEMINI_API_KEY is not set" warning, so the key was picked up.
+  - The build log wasn't captured, because Shang couldn't find it. So which Node 24.x Render picked, and how devDependencies were installed, are not recorded; the build itself succeeded, since TypeScript and Vite output is being served.
+- **Live route checks** (from the browser pane, same as the local run):
+  - `/` and `/dashboard` return the page (`no-cache`).
+  - The hashed JS returns with a one-year `immutable` cache, and its file name is identical to the local build's.
+  - `/api/health` is OK (`gemini-3.5-flash-lite`).
+  - `/api/nope`, `/.env`, `/assets/gone.js` and `POST /` are JSON 404s.
+  - `/api/stats` without a range is 400; `range=all` shows the 4 seed receipts.
+  - With debug off, `/api/debug/client-ip` is a JSON 404.
+- **Shang opened the site on a phone over mobile data:** it loaded and worked.
+- **Client-address check with `DEBUG_CLIENT_IP=1`:** 18 requests from the laptop, 15 of them with a forged header.
+  - Every `X-Forwarded-For` was `[forged…], client, Cloudflare, Render internal 10.x`, and the forged entries were always leftmost.
+  - **With 1 hop, `req.ip` was Render's internal address,** and it varied between requests. So the scan limit was shared at random across users.
+  - **Fixed:** `TRUST_PROXY_HOPS` is now `"3"` in `render.yaml`. A regression in `server/test/proxy.test.ts` replays the measured chain, with documentation addresses: 3 hops gives the client, 1 gives Render's proxy, 4 gives the forged entry.
+  - No real addresses are recorded.
+
+## Live part (remaining)
 1. **Shang** pushes `main` to GitHub and creates the service: either New → Blueprint, choosing `render.yaml`, or a web service set up by hand from NOTES' settings. He enters `GEMINI_API_KEY` when prompted.
 2. **The first build log** shows the Node version and that `npm ci` installed TypeScript and Vite. `/api/health` answers on the `onrender.com` URL.
 3. **The client-address check** follows the five steps in NOTES.md; the result and any `TRUST_PROXY_HOPS` change go into NOTES. `DEBUG_CLIENT_IP` must be removed afterwards.
