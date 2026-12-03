@@ -113,3 +113,61 @@ describe("without a built client (development and tests)", () => {
     expect((await request(app).get("/api/health")).status).toBe(200);
   });
 });
+
+// Review task-10 S1/S2: every non-API answer is the page, a real file or a JSON error, never Express's redirect
+// page or a JSON body still carrying a file's type, range or one-year cache headers.
+describe("static edge cases (review task-10 S1, S2)", () => {
+  const app = createApp(baseDeps({ clientDist: fakeDist() }));
+  const ASSET_URL = "/assets/index-AbC123.js";
+  // Express adds its own ETag to the JSON error body; only the file's ETag would be stale.
+  const STALE = ["content-range", "accept-ranges", "last-modified"];
+  const fileEtags = async () =>
+    Promise.all([ASSET_URL, "/"].map(async (u) => (await request(app).get(u)).headers.etag as string));
+
+  const expectCleanJsonError = async (res: request.Response, status: number, code: string) => {
+    expect(res.status).toBe(status);
+    expect(res.headers["content-type"]).toMatch(/application\/json/);
+    for (const h of STALE) expect(res.headers[h], h).toBeUndefined();
+    const etags = await fileEtags();
+    expect(etags.every(Boolean)).toBe(true);
+    expect(etags).not.toContain(res.headers.etag);
+    expect(res.headers["cache-control"] ?? "").not.toMatch(/immutable/);
+    if (res.body && Object.keys(res.body).length) expect(res.body.error.code).toBe(code);
+  };
+
+  it("a build folder (assets) is never redirected: GET and HEAD, plain, with a query and encoded", async () => {
+    for (const url of ["/assets", "/assets?x=1", "/%61ssets"]) {
+      for (const method of ["get", "head"] as const) {
+        const res = await request(app)[method](url);
+        expect(res.status, `${method} ${url}`).toBe(200);
+        expect(res.headers.location, `${method} ${url}`).toBeUndefined();
+        expect(res.headers["content-type"], `${method} ${url}`).toMatch(/text\/html/);
+        if (method === "get") expect(res.text, url).toBe(INDEX);
+      }
+    }
+  });
+
+  it("a valid range on a file is still a 206", async () => {
+    const res = await request(app).get(ASSET_URL).set("Range", "bytes=0-6");
+    expect(res.status).toBe(206);
+    expect(res.text).toBe(ASSET.slice(0, 7));
+  });
+
+  it("an unsatisfiable range is a clean JSON 416, on a file and on the page", async () => {
+    for (const url of [ASSET_URL, "/", "/dashboard"]) {
+      for (const method of ["get", "head"] as const) {
+        const res = await request(app)[method](url).set("Range", "bytes=999999-");
+        await expectCleanJsonError(res, 416, "RANGE_NOT_SATISFIABLE");
+      }
+    }
+  });
+
+  it("a failed If-Match is a clean JSON 412, on a file and on the page", async () => {
+    for (const url of [ASSET_URL, "/", "/dashboard"]) {
+      for (const method of ["get", "head"] as const) {
+        const res = await request(app)[method](url).set("If-Match", '"not-the-etag"');
+        await expectCleanJsonError(res, 412, "PRECONDITION_FAILED");
+      }
+    }
+  });
+});

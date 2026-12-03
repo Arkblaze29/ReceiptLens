@@ -141,35 +141,59 @@ const statusOf = (e: unknown): number | undefined =>
     ? (e as { status: number }).status
     : undefined;
 
-const CODE_RE = /^[A-Z][A-Z0-9_]{0,63}$/;
+/** google.rpc.Code names (googleapis google/rpc/code.proto, read 4 Dec 2026). */
+const GOOGLE_STATUSES = new Set([
+  "OK", "CANCELLED", "UNKNOWN", "INVALID_ARGUMENT", "DEADLINE_EXCEEDED", "NOT_FOUND", "ALREADY_EXISTS",
+  "PERMISSION_DENIED", "UNAUTHENTICATED", "RESOURCE_EXHAUSTED", "FAILED_PRECONDITION", "ABORTED", "OUT_OF_RANGE",
+  "UNIMPLEMENTED", "INTERNAL", "UNAVAILABLE", "DATA_LOSS",
+]);
+
+/** google.api.ErrorReason names (googleapis google/api/error_reason.proto, read 4 Dec 2026). */
+const GOOGLE_REASONS = new Set([
+  "SERVICE_DISABLED", "BILLING_DISABLED", "API_KEY_INVALID", "API_KEY_SERVICE_BLOCKED",
+  "API_KEY_HTTP_REFERRER_BLOCKED", "API_KEY_IP_ADDRESS_BLOCKED", "API_KEY_ANDROID_APP_BLOCKED",
+  "API_KEY_IOS_APP_BLOCKED", "RATE_LIMIT_EXCEEDED", "RESOURCE_QUOTA_EXCEEDED", "LOCATION_TAX_POLICY_VIOLATED",
+  "USER_PROJECT_DENIED", "CONSUMER_SUSPENDED", "CONSUMER_INVALID", "SECURITY_POLICY_VIOLATED",
+  "ACCESS_TOKEN_EXPIRED", "ACCESS_TOKEN_SCOPE_INSUFFICIENT", "ACCOUNT_STATE_INVALID", "ACCESS_TOKEN_TYPE_UNSUPPORTED",
+  "CREDENTIALS_MISSING", "RESOURCE_PROJECT_INVALID", "SESSION_COOKIE_INVALID", "USER_BLOCKED_BY_ADMIN",
+  "RESOURCE_USAGE_RESTRICTION_VIOLATED", "SYSTEM_PARAMETER_UNSUPPORTED", "ORG_RESTRICTION_VIOLATION",
+  "ORG_RESTRICTION_HEADER_INVALID", "SERVICE_NOT_VISIBLE", "GCP_SUSPENDED", "LOCATION_POLICY_VIOLATED",
+  "MISSING_ORIGIN", "OVERLOADED_CREDENTIALS", "LOCATION_ORG_POLICY_VIOLATED", "TLS_ORG_POLICY_VIOLATED",
+  "EMULATOR_QUOTA_EXCEEDED", "CREDENTIAL_ANDROID_APP_INVALID", "IAM_PERMISSION_DENIED", "JWT_TOKEN_INVALID",
+  "CREDENTIAL_TYPE_UNSUPPORTED", "ACCOUNT_TYPE_UNSUPPORTED", "ENDPOINT_USAGE_RESTRICTION_VIOLATED",
+  "TLS_CIPHER_RESTRICTION_VIOLATED", "MCP_SERVER_DISABLED",
+]);
+
+const ERROR_INFO_TYPE = "type.googleapis.com/google.rpc.ErrorInfo";
+
+/** An own property only, never coerced: parsed JSON may carry anything, including a hostile toString. */
+const own = (o: unknown, key: string): unknown =>
+  typeof o === "object" && o !== null && Object.hasOwn(o, key) ? (o as Record<string, unknown>)[key] : undefined;
 
 /**
  * Google's machine-readable error codes, e.g. "INVALID_ARGUMENT/API_KEY_INVALID", so a live failure can be
  * diagnosed (Task 10: a 400 on Render alone didn't say why). The SDK's ApiError message is Google's JSON error
- * body; only `error.status` and an ErrorInfo `reason` are read, and only if each is a short upper-case code.
- * Free text (`error.message`, metadata) is never returned, so nothing sensitive can reach the log.
+ * body; only `error.status` and the `reason` of an exact ErrorInfo entry are read, and only a name from Google's
+ * fixed lists above is ever returned. Anything else, including free text (`error.message`, metadata) and
+ * unknown code-shaped strings, is dropped. It never throws (review task-10 S3).
  */
 export function googleReason(e: unknown): string | undefined {
-  if (!(e instanceof Error)) return undefined;
-  let body: unknown;
   try {
-    body = JSON.parse(e.message);
+    if (!(e instanceof Error)) return undefined;
+    const err = own(JSON.parse(e.message), "error");
+    const codes: string[] = [];
+    const status = own(err, "status");
+    if (typeof status === "string" && GOOGLE_STATUSES.has(status)) codes.push(status);
+    const details = own(err, "details");
+    if (Array.isArray(details)) {
+      const info = details.find((d) => own(d, "@type") === ERROR_INFO_TYPE);
+      const reason = own(info, "reason");
+      if (typeof reason === "string" && GOOGLE_REASONS.has(reason)) codes.push(reason);
+    }
+    return codes.length ? codes.join("/") : undefined;
   } catch {
     return undefined;
   }
-  const err = (body as { error?: unknown } | null)?.error;
-  if (typeof err !== "object" || err === null) return undefined;
-  const { status, details } = err as { status?: unknown; details?: unknown };
-  const codes: string[] = [];
-  if (typeof status === "string" && CODE_RE.test(status)) codes.push(status);
-  if (Array.isArray(details)) {
-    const info = details.find(
-      (d): d is { reason: unknown } =>
-        typeof d === "object" && d !== null && String((d as { "@type"?: unknown })["@type"]).endsWith("ErrorInfo"),
-    );
-    if (info && typeof info.reason === "string" && CODE_RE.test(info.reason)) codes.push(info.reason);
-  }
-  return codes.length ? codes.join("/") : undefined;
 }
 
 /** Logs the model, HTTP status and Google's error codes only — never the error message, model text or image. */

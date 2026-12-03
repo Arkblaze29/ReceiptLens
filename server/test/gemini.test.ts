@@ -588,6 +588,50 @@ describe("createGeminiScanner", () => {
     expect(googleReason("string")).toBeUndefined();
   });
 
+  // Review task-10 S3: the diagnostic decoder must never throw (losing the SDK error's status) and logs only
+  // Google's fixed codes, never other code-shaped text.
+  const sdkError = (status: number, body: unknown) => Object.assign(new Error(JSON.stringify(body)), { status });
+  const hostile = { error: { status: "INVALID_ARGUMENT", details: [{ "@type": { toString: null } }, { "@type": 7 }, null] } };
+
+  it("a hostile error body never replaces the original error: 429 stays RATE_LIMITED", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const failing = vi.fn<GenerateFn>().mockRejectedValue(sdkError(429, hostile));
+    expect(await scanErrorCode(createGeminiScanner(failing)(IMAGE, "image/png"))).toBe("RATE_LIMITED");
+  });
+
+  it("a hostile error body never blocks the 503 fallback", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const generate = vi
+      .fn<GenerateFn>()
+      .mockRejectedValueOnce(sdkError(503, hostile))
+      .mockResolvedValueOnce({ text: OK_TEXT });
+    await createGeminiScanner(generate)(IMAGE, "image/png");
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(generate.mock.calls[1][0].model).toBe(FALLBACK_MODEL);
+  });
+
+  it("googleReason logs only Google's fixed codes, from a real ErrorInfo entry", () => {
+    const info = (reason: unknown, type: unknown = "type.googleapis.com/google.rpc.ErrorInfo") => ({ "@type": type, reason });
+    const reason = (status: unknown, details: unknown[] = []) =>
+      googleReason(sdkError(400, { error: { status, details } }));
+    expect(reason("FAILED_PRECONDITION", [info("LOCATION_POLICY_VIOLATED")])).toBe(
+      "FAILED_PRECONDITION/LOCATION_POLICY_VIOLATED",
+    );
+    // Code-shaped but not Google's: dropped.
+    expect(reason("FICTIONAL_RECEIPT_CONTENT", [info("FICTIONAL_SECRET_TOKEN")])).toBeUndefined();
+    // A real reason under any other type name: dropped.
+    expect(reason("INVALID_ARGUMENT", [info("API_KEY_INVALID", "not-google.ErrorInfo")])).toBe("INVALID_ARGUMENT");
+    expect(reason("INVALID_ARGUMENT", [info("API_KEY_INVALID", "type.googleapis.com/google.rpc.ErrorInfoX")])).toBe(
+      "INVALID_ARGUMENT",
+    );
+    // Inherited names are not codes.
+    expect(reason("toString", [info("constructor")])).toBeUndefined();
+    expect(googleReason(sdkError(400, hostile))).toBe("INVALID_ARGUMENT");
+    expect(googleReason(sdkError(400, { error: { status: "INVALID_ARGUMENT", details: { length: 1 } } }))).toBe(
+      "INVALID_ARGUMENT",
+    );
+  });
+
   it("ScanError messages are fixed and user-facing", async () => {
     const generate = vi.fn<GenerateFn>().mockRejectedValue(Object.assign(new Error("internal detail"), { status: 503 }));
     const err = await createGeminiScanner(generate)(IMAGE, "image/png").then(

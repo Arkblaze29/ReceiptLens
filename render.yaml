@@ -23,9 +23,8 @@ services:
       # Set by Shang in the Render dashboard when the Blueprint is created; never committed.
       - key: GEMINI_API_KEY
         sync: false
-      # Measured on the Singapore service, 4 Dec, and to be re-checked on Oregon (NOTES.md, "Render client
-      # address check"): requests arrive through Cloudflare and a Render internal proxy, so the client is 3 hops
-      # back. 1 would key the scan limit on Render's internal addresses (shared by everyone); 4 would trust a
+      # Measured on the Singapore and Oregon services, 4 Dec (NOTES.md, "Render client address check"): requests
+      # arrive through Cloudflare and a Render internal proxy, so the client is 3 hops back. 1 would key the scan limit on Render's internal addresses (shared by everyone); 4 would trust a
       # client-forged entry.
       - key: TRUST_PROXY_HOPS
         value: "3"

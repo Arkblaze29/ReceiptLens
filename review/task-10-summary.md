@@ -2,7 +2,7 @@
 
 **Date:** 4 Dec 2026 · **Author:** Claude Code · **Plan:** lines 247–253 · **Builds on:** Task 09 (SHIP at `3e564d5`, closed `58fcfc3`)
 
-**Status:** the local part is done and verified (plan Step 1). The live part needs Shang (Steps 2–3): pushing, creating the Render service, setting `GEMINI_API_KEY`, the client-address check, and the phone run. It's recorded below as **pending**. This summary is updated with the live results before Codex reviews.
+**Status:** the local part and the live part are done (see "Live part: status"). The live service is `receiptlens-us` in Oregon. The "What was done" list below describes the first commit (Singapore, 1 hop); the later changes, to 3 hops and to Oregon, are in "Live results". Fixes from Codex round 1 are in `task-10-response.md`.
 
 ## What was done
 - **`server/src/app.ts`:**
@@ -26,9 +26,9 @@
   - Reads `TRUST_PROXY_HOPS` and `DEBUG_CLIENT_IP`, and warns while debug is on.
   - The start-up line now says whether it's serving the app and API, and the trust proxy setting.
   - The photo clean-up still starts here with the shared image lock (unchanged; carried from Task 08).
-- **`render.yaml`** (new): a Blueprint for one free web service in Singapore.
+- **`render.yaml`** (new): a Blueprint for one free web service, first in Singapore (now Oregon, `receiptlens-us`, see "Live results").
   - Build `npm run install:all && npm run build`, start `npm start`, health check `/api/health`, `autoDeployTrigger: commit`.
-  - `GEMINI_API_KEY` uses `sync: false`, so Render prompts for it in the dashboard and it's never committed. `TRUST_PROXY_HOPS` is `"1"`.
+  - `GEMINI_API_KEY` uses `sync: false`, so Render prompts for it in the dashboard and it's never committed. `TRUST_PROXY_HOPS` was `"1"` (now `"3"`, measured).
   - The field names were checked against Render's blueprint docs on 4 Dec.
 - **`package.json`, `server/package.json`, `server/package-lock.json`:** `engines.node` changed from `>=24` to `>=24 <25`.
   - Render uses `engines` as its fallback Node selector, and its docs warn that an unbounded range resolves to the latest release.

@@ -1,5 +1,5 @@
 import path from "node:path";
-import express, { type Express, type RequestHandler } from "express";
+import express, { type Express, type NextFunction, type RequestHandler, type Response } from "express";
 import { HttpError, errorHandler } from "./errors.js";
 import type { ScanFn } from "./lib/gemini.js";
 import type { Store } from "./lib/store.js";
@@ -32,6 +32,26 @@ export interface AppDeps {
 const LONG_CACHE = "public, max-age=31536000, immutable";
 const notFound = () => new HttpError(404, "NOT_FOUND", "Nothing here. Go to the home page.");
 
+/** Headers that sending a file sets before it can still fail; a JSON error must not carry them (review task-10 S2). */
+const STAGED_FILE_HEADERS = [
+  "Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "Cache-Control", "Last-Modified", "ETag",
+] as const;
+
+/**
+ * A failed file send → a clean JSON error. A client's own failed precondition or range gets its real status;
+ * any other 4xx is "not found" (or, for the static step, falls through to the page fallback). Once part of a
+ * response went out, the error handler leaves it alone.
+ */
+function fileFailure(err: unknown, res: Response, next: NextFunction, onOther4xx: () => void) {
+  if (res.headersSent) return next(err);
+  for (const name of STAGED_FILE_HEADERS) res.removeHeader(name);
+  const status = (err as { status?: unknown }).status;
+  if (status === 412) return next(new HttpError(412, "PRECONDITION_FAILED", "The file has changed. Reload the page."));
+  if (status === 416) return next(new HttpError(416, "RANGE_NOT_SATISFIABLE", "That part of the file doesn't exist."));
+  if (typeof status === "number" && status < 500) return onOther4xx();
+  next(err);
+}
+
 /**
  * The built client: hashed files under assets/ are cached for a year, everything else (index.html) is
  * revalidated so a redeploy shows at once. Any GET or HEAD for a page path (no dot in its last segment) gets index.html.
@@ -40,28 +60,32 @@ const notFound = () => new HttpError(404, "NOT_FOUND", "Nothing here. Go to the 
 function clientRoutes(dist: string): RequestHandler[] {
   const root = path.resolve(dist);
   const indexFile = path.join(root, "index.html");
+  // fallthrough: false, so a failed precondition or range reaches us as an error with its status instead of
+  // silently falling through with the file's headers still set; redirect: false, so a folder such as /assets
+  // is never answered with Express's HTML redirect page (review task-10 S1, S2).
   const serveFiles = express.static(root, {
     index: false,
+    redirect: false,
+    fallthrough: false,
     setHeaders: (res, file) => {
       const inAssets = path.relative(root, file).split(path.sep)[0] === "assets";
       res.setHeader("Cache-Control", inAssets ? LONG_CACHE : "no-cache");
     },
   });
   return [
-    // serve-static passes refused paths on as 4xx errors; those are plain "not found", not a 500.
-    (req, res, next) =>
-      serveFiles(req, res, (err?: unknown) => {
-        const status = (err as { status?: unknown } | undefined)?.status;
-        if (err && typeof status === "number" && status < 500) return next(notFound());
-        next(err);
-      }),
+    (req, res, next) => {
+      // With fallthrough off, serve-static would answer other methods with its own bare 405.
+      if (req.method !== "GET" && req.method !== "HEAD") return next();
+      // A missing file, folder, dotfile or refused path (4xx) falls through to the page rule below.
+      serveFiles(req, res, (err?: unknown) => (err ? fileFailure(err, res, next, () => next()) : next()));
+    },
     (req, res, next) => {
       // A last segment with a dot (a file name, or a dotfile like /.env) is never a page.
       const last = req.path.slice(req.path.lastIndexOf("/") + 1);
       if ((req.method !== "GET" && req.method !== "HEAD") || last.includes(".")) return next();
       res.setHeader("Cache-Control", "no-cache");
       res.sendFile(indexFile, (err) => {
-        if (err) next(err);
+        if (err) fileFailure(err, res, next, () => next(notFound()));
       });
     },
   ];
