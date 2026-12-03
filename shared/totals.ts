@@ -6,6 +6,12 @@ const MIN = -MAX;
 /** Converts an exact BigInt result back to number only if it is a safe integer; otherwise null. */
 const toSafe = (b: bigint): number | null => (b >= MIN && b <= MAX ? Number(b) : null);
 
+/**
+ * Lines printed after the subtotal on Singapore receipts (service charge, cash rounding). When they come
+ * last in the items, the printed subtotal is compared with the items before them too (Task 5 live scans).
+ */
+const AFTER_SUBTOTAL = /\b(?:service\s*charge|svc\.?\s*chg|rounding)\b/i;
+
 const TOO_LARGE = "Amounts are too large or not whole cents, so they can't be checked exactly.";
 
 /**
@@ -37,7 +43,13 @@ export function checkTotals(
   const itemsSumCents = toSafe(sumB);
   if (itemsSumCents === null) return unknown(0, null, TOO_LARGE);
 
-  const subtotalMatches = subtotalCents === null || !known ? null : sumB === BigInt(subtotalCents);
+  let beforeAdjustments = items.length;
+  while (beforeAdjustments > 0 && AFTER_SUBTOTAL.test(items[beforeAdjustments - 1]!.name ?? "")) beforeAdjustments--;
+  const sumBeforeB = items.slice(0, beforeAdjustments).reduce((s, i) => s + BigInt(i.totalCents ?? 0), 0n);
+  const subtotalMatches =
+    subtotalCents === null || !known
+      ? null
+      : sumB === BigInt(subtotalCents) || sumBeforeB === BigInt(subtotalCents);
   const subtotalNote = subtotalMatches === false ? " Items don't add up to the printed subtotal." : "";
 
   if (totalCents === null || items.length === 0 || !known) {

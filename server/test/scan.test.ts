@@ -218,6 +218,14 @@ describe("POST /api/scan", () => {
     expect(await readdir(uploadsDir)).toEqual([]);
   });
 
+  it("an issue ending in a full stop doesn't give a doubled '..' (Task 5 live scan)", async () => {
+    const { app } = await setup(async () => ({ readable: false, issue: "The image is too blurry. ", items: [] }));
+    const res = await upload(app, PNG);
+    expect(res.body.error.message).toBe(
+      "Couldn't read this receipt: The image is too blurry. Retake the photo in good light or enter it manually.",
+    );
+  });
+
   it.each([
     ["RATE_LIMITED", 429],
     ["AI_UNAVAILABLE", 503],

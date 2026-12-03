@@ -172,3 +172,32 @@ describe("checkTotals with an unknown currency (user still has to pick it)", () 
     expect(mismatch.note).not.toMatch(/\$|SGD|null/);
   });
 });
+
+describe("subtotalMatches with service charge or rounding after the subtotal (Task 5 live scans)", () => {
+  const named = (name: string, totalCents: number): LineItem => ({ name, quantity: null, unitPriceCents: null, totalCents });
+
+  it.each(["SVC CHG 10%", "10% Service Charge", "Service charge", "Svc Chg"])(
+    "food + %j: printed subtotal before the service charge counts as matching",
+    (svc) => {
+      const r = checkTotals([item(9810), named(svc, 981)], 9810, 971, 11762);
+      expect(r).toMatchObject({ status: "match", basis: "items+tax", subtotalMatches: true });
+      expect(r.note).not.toMatch(/subtotal/i);
+    },
+  );
+
+  it("rounding printed after the subtotal also counts as matching", () => {
+    const r = checkTotals([item(1003), named("Rounding", -3)], 1003, null, 1000);
+    expect(r).toMatchObject({ status: "match", subtotalMatches: true });
+  });
+
+  it("the subtotal still mismatches when excluding those lines doesn't explain it", () => {
+    const r = checkTotals([item(9000), named("SVC CHG 10%", 900)], 9810, null, 9900);
+    expect(r.subtotalMatches).toBe(false);
+    expect(r.note).toMatch(/subtotal/i);
+  });
+
+  it("only trailing adjustment lines are excluded, not a service charge in the middle", () => {
+    const r = checkTotals([item(500), named("Service charge", 50), item(500)], 1000, null, 1050);
+    expect(r.subtotalMatches).toBe(false);
+  });
+});

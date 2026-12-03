@@ -40,3 +40,19 @@ describe("suggestCategory", () => {
     expect(suggestCategory("Giant Tampines", ["Netflix gift card"])).toBe("Groceries");
   });
 });
+
+describe("suggestCategory: Dining signals found in the Task 5 live scans", () => {
+  it.each([
+    ["Earle Swensen's Pasir Ris Mall", []],
+    ["Harbour Bistro", []],
+    ["Kopi Corner Restaurant", []],
+    [null, ["Pork Curry", "SVC CHG 10%"]],
+    ["Unknown Stall", ["Burger", "10% Service Charge"]],
+  ] as const)("%j + %j → Dining", (merchant, items) => {
+    expect(suggestCategory(merchant, [...items])).toBe("Dining");
+  });
+
+  it("a merchant keyword still wins over a service charge in the items", () => {
+    expect(suggestCategory("Golden Village", ["Popcorn", "Service Charge"])).toBe("Entertainment");
+  });
+});

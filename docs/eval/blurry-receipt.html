@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<!--
+  FICTIONAL, deliberately unreadable receipt for ReceiptLens evaluation (Task 5). Everything on it is
+  invented, and a heavy blur makes it illegible to a person too. A correct scan answers
+  422 UNREADABLE rather than inventing values.
+  Rebuild the PNG (Windows, installed Edge), from the repo root:
+    msedge --headless=new --disable-gpu --hide-scrollbars --window-size=520,660
+      --screenshot=<repo>\docs\eval\blurry-receipt.png file:///<repo>/docs/eval/blurry-receipt.html
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fictional blurry evaluation receipt</title>
+<style>
+  body { margin: 0; background: #e9e6df; }
+  .receipt {
+    width: 360px; margin: 24px auto; padding: 24px 22px 28px; background: #fffdf8;
+    font: 15px/1.45 "Courier New", Courier, monospace; color: #1d1d1d;
+    box-shadow: 0 1px 4px rgba(0,0,0,.18);
+    filter: blur(7px);
+  }
+  .c { text-align: center; }
+  .b { font-weight: bold; }
+  .big { font-size: 19px; }
+  hr { border: 0; border-top: 1px dashed #555; margin: 10px 0; }
+  .row { display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<div class="receipt">
+  <div class="c b big">LANTERN LANE BAKERY (DEMO)</div>
+  <div class="c">2 Example Road #02-02</div>
+  <div class="c">Singapore 000000</div>
+  <hr>
+  <div class="row"><span>Date: 30/11/2026</span><span>09:15</span></div>
+  <hr>
+  <div class="row"><span>Kaya Toast Set</span><span>5.40</span></div>
+  <div class="row"><span>Kopi C</span><span>1.80</span></div>
+  <div class="row"><span>Curry Puff x2</span><span>3.60</span></div>
+  <hr>
+  <div class="row"><span>Subtotal</span><span>10.80</span></div>
+  <div class="row"><span>GST 9% (incl.)</span><span>0.89</span></div>
+  <div class="row b big"><span>TOTAL</span><span>10.80</span></div>
+  <div class="row"><span>NETS</span><span>10.80</span></div>
+  <hr>
+  <div class="c">Thank you! This receipt is fictional.</div>
+</div>
+</body>
+</html>

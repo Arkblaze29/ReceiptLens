@@ -70,7 +70,7 @@ export function scanRouter(deps: { scanReceipt: ScanFn; uploadsDir: string; scan
         throw new HttpError(
           422,
           "UNREADABLE",
-          `Couldn't read this receipt: ${scan.issue}. Retake the photo in good light or enter it manually.`,
+          `Couldn't read this receipt: ${(scan.issue ?? "").replace(/[\s.]+$/, "")}. Retake the photo in good light or enter it manually.`,
         );
       }
 

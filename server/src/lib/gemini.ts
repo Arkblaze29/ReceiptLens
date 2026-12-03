@@ -43,10 +43,12 @@ Rules:
 - Return null for anything that is not legible. Never guess, and never calculate a value that is not printed.
 - Copy every amount as a string exactly as printed (for example "12.30", "1,234.50", "-2.00"). Do not convert currencies.
 - Dates in Singapore are written day first (DD/MM/YY or DD/MM/YYYY). Return the date as YYYY-MM-DD.
+  If any part of the date is cut off, covered or unreadable, return null for the date. Never fill in a missing day, month or year.
 - currency is the ISO 4217 code (for example SGD, MYR). Return null if the receipt does not show it.
 - Include printed service charge, discounts and rounding adjustments as line items. Discounts and rounding down are negative.
-- Never list subtotal, tax, GST or total lines as items; put them in subtotal, tax and total.
-- For the payment method, never include more than the last 4 digits of a card number.
+- Never list subtotal, tax, GST or total lines as items, even when they are printed in the same column as the items;
+  put them in subtotal, tax and total. A service charge (e.g. "SVC CHG 10%") is an item; "GST 9%" is tax, never an item.
+- For the payment method, give the type only (e.g. Cash, NETS, VISA); never include any card digits.
 - Set readable to false, with a short issue, only if the image is not a receipt or is too blurry to read at all.
   Legible handwriting is fine. If only part of it is legible, set readable to true and use null for the rest.`;
 
@@ -83,7 +85,7 @@ export const RESPONSE_SCHEMA = {
     subtotal: amount("printed subtotal"),
     tax: amount("printed tax or GST"),
     total: amount("printed receipt total"),
-    payment_method: nullable("string", "e.g. Cash, NETS, VISA ****1234"),
+    payment_method: nullable("string", "e.g. Cash, NETS, VISA (no card digits)"),
   },
   required: [
     "readable", "issue", "merchant", "date", "currency", "items", "subtotal", "tax", "total", "payment_method",
@@ -252,9 +254,21 @@ function text(v: string | null | undefined): string | null {
   return t ? t.slice(0, MAX_TEXT) : null;
 }
 
-/** Card numbers (8+ digits, optionally spaced or dashed) → "****" + last 4. */
-const maskCardNumbers = (s: string) =>
-  s.replace(/\d(?:[ -]?\d){7,}/g, (m) => `****${m.replace(/\D/g, "").slice(-4)}`);
+/**
+ * The payment method keeps the type only (VISA, NETS, Cash): every card number, masked or partial
+ * ("VISA ****1234", "MASTER 6231", "XXXX-XXXX-1005"), is removed. Shang, 3 Dec: never save personal details.
+ */
+const stripCardDigits = (s: string) =>
+  s
+    .replace(/(?:[*•#xX]{2,}[\s-]*)*\d(?:[\s-]?[\d*•#])*/g, "")
+    .replace(/\s{2,}/g, " ");
+
+/** Summary lines that belong in subtotal/tax/total, never in items. "Taxi" etc. don't match (word boundary). */
+const REPEATED_LINES: ReadonlyArray<readonly [RegExp, "subtotal" | "tax" | "total"]> = [
+  [/^\s*sub[\s-]*to?ta?l\b/i, "subtotal"], // Subtotal, Sub-Total, SUBTTL
+  [/^\s*(?:gst|tax|vat|sst)\b/i, "tax"],
+  [/^\s*(?:grand\s+)?total\b/i, "total"],
+];
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -324,7 +338,7 @@ export function normaliseExtraction(raw: unknown, today: string): NormalisedScan
   const currency = normaliseCurrency(r.currency, warnings);
   if (currency !== null && currency !== "SGD") warnings.push(`Non-SGD receipt (${currency}) — amounts not converted`);
 
-  const items: LineItem[] = (r.items ?? []).map((item, i) => {
+  const parsedItems: LineItem[] = (r.items ?? []).map((item, i) => {
     const name = text(item.name);
     const label = name === null ? `item ${i + 1}` : `"${name}"`;
     const totalCents = toCents(item.total);
@@ -345,7 +359,17 @@ export function normaliseExtraction(raw: unknown, today: string): NormalisedScan
   const totalCents = toCents(r.total);
   if (totalCents === null) warnings.push("Total not readable");
 
-  const paymentMethod = text(r.payment_method ? maskCardNumbers(r.payment_method) : null);
+  // Task 5 live scans: the model sometimes lists "GST 9%" (or subtotal/total) as an item as well.
+  // Drop such a line only when it repeats the printed field exactly, so nothing is counted twice.
+  const printed = { subtotal: subtotalCents, tax: taxCents, total: totalCents };
+  const items = parsedItems.filter((item) => {
+    const field = REPEATED_LINES.find(([re]) => re.test(item.name ?? ""))?.[1];
+    if (!field || printed[field] === null || item.totalCents !== printed[field]) return true;
+    warnings.push(`Left out "${item.name}" from the items: it repeats the printed ${field}`);
+    return false;
+  });
+
+  const paymentMethod = text(r.payment_method ? stripCardDigits(r.payment_method) : null);
 
   const extraction: Extraction = {
     merchant, date, currency, items, subtotalCents, taxCents, totalCents, paymentMethod,

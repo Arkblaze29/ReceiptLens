@@ -53,7 +53,7 @@ describe("normaliseExtraction", () => {
       subtotalCents: 900,
       taxCents: null,
       totalCents: 900,
-      paymentMethod: "VISA ****1234",
+      paymentMethod: "VISA",
     });
     expect(r.totalsCheck.status).toBe("match");
     expect(r.suggestedCategory).toBe("Groceries");
@@ -273,16 +273,86 @@ describe("normaliseExtraction", () => {
     expect(normaliseExtraction(raw, TODAY)).toEqual(normaliseExtraction(validRaw(), TODAY));
   });
 
-  it("masks card numbers in the payment method down to the last 4 digits", () => {
-    const r = normaliseExtraction({ ...validRaw(), payment_method: "VISA 4111 1111 1111 1234" }, TODAY);
-    expect(r.extraction.paymentMethod).toBe("VISA ****1234");
-    const dashed = normaliseExtraction({ ...validRaw(), payment_method: "MC 5500-0000-0000-0004" }, TODAY);
-    expect(dashed.extraction.paymentMethod).toBe("MC ****0004");
+  // Shang, 3 Dec: never save personal details. The payment method keeps the type only, no card digits at all.
+  it.each([
+    ["VISA 4111 1111 1111 1234", "VISA"],
+    ["MC 5500-0000-0000-0004", "MC"],
+    ["VISA ****1234", "VISA"],
+    ["MASTER 6231", "MASTER"],
+    ["AMEX XXXX-XXXX-XXXX-1005", "AMEX"],
+    ["Mastercard •••• 4242 (contactless)", "Mastercard (contactless)"],
+    ["NETS", "NETS"],
+    ["VISA / MASTER", "VISA / MASTER"],
+  ])("payment method %j keeps no card digits → %j", (raw, expected) => {
+    const r = normaliseExtraction({ ...validRaw(), payment_method: raw }, TODAY);
+    expect(r.extraction.paymentMethod).toBe(expected);
+  });
+
+  it("a payment method that is only a card number becomes null", () => {
+    const r = normaliseExtraction({ ...validRaw(), payment_method: "**** 1234" }, TODAY);
+    expect(r.extraction.paymentMethod).toBeNull();
   });
 
   it("caps very long text fields at 200 characters", () => {
     const r = normaliseExtraction({ ...validRaw(), merchant: "A".repeat(500) }, TODAY);
     expect(r.extraction.merchant).toHaveLength(200);
+  });
+
+  // Task 5 live scans: Gemini listed "GST 9%" as an item as well as in tax.
+  describe("tax/subtotal/total lines listed as items", () => {
+    const curryRaw = () => ({
+      ...validRaw(),
+      merchant: null,
+      items: [
+        { name: "Super Monster Curry", quantity: 1, unit_price: "22.50", total: "22.50" },
+        { name: "SVC CHG 10%", quantity: null, unit_price: null, total: "2.25" },
+        { name: "GST 9%", quantity: null, unit_price: null, total: "2.23" },
+      ],
+      subtotal: "22.50",
+      tax: "2.23",
+      total: "26.98",
+    });
+
+    it("drops a GST line that repeats the printed tax, with a warning; service charge stays", () => {
+      const r = normaliseExtraction(curryRaw(), TODAY);
+      expect(r.extraction.items.map((i) => i.name)).toEqual(["Super Monster Curry", "SVC CHG 10%"]);
+      expect(r.warnings).toContain('Left out "GST 9%" from the items: it repeats the printed tax');
+      expect(r.totalsCheck).toMatchObject({ status: "match", basis: "items+tax", subtotalMatches: true });
+    });
+
+    it.each([
+      ["Subtotal", "subtotal", "22.50"],
+      ["SUBTTL", "subtotal", "22.50"],
+      ["Sub-Total", "subtotal", "22.50"],
+      ["TOTAL", "total", "26.98"],
+      ["Tax", "tax", "2.23"],
+      ["GST 9% (Inclusive)", "tax", "2.23"],
+    ])("drops %j when it equals the printed %s", (name, field, amount) => {
+      const raw = curryRaw();
+      raw.items = [raw.items[0]!, raw.items[1]!, { name, quantity: null, unit_price: null, total: amount }];
+      const r = normaliseExtraction(raw, TODAY);
+      expect(r.extraction.items.map((i) => i.name)).toEqual(["Super Monster Curry", "SVC CHG 10%"]);
+      expect(r.warnings).toContain(`Left out "${name}" from the items: it repeats the printed ${field}`);
+    });
+
+    it("keeps a tax-named line whose amount differs from the printed tax", () => {
+      const raw = curryRaw();
+      raw.items[2]!.total = "5.00";
+      const r = normaliseExtraction(raw, TODAY);
+      expect(r.extraction.items).toHaveLength(3);
+      expect(r.warnings.join(" ")).not.toMatch(/Left out/);
+    });
+
+    it("keeps a GST line when no tax was printed separately (nothing to repeat)", () => {
+      const r = normaliseExtraction({ ...curryRaw(), tax: null }, TODAY);
+      expect(r.extraction.items).toHaveLength(3);
+    });
+
+    it("never drops ordinary items that happen to share the amount", () => {
+      const raw = curryRaw();
+      raw.items[2] = { name: "Taxi voucher", quantity: null, unit_price: null, total: "2.23" };
+      expect(normaliseExtraction(raw, TODAY).extraction.items).toHaveLength(3);
+    });
   });
 
   it("suggests a category from item names when the merchant is unknown", () => {

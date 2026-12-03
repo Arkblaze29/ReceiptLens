@@ -27,7 +27,10 @@ export interface TotalsCheck {
   basis: "items" | "items+tax" | null;
   /** total − items − (tax if basis is items+tax); null when status is unknown. */
   diffCents: number | null;
-  /** Informational only: null without a printed subtotal or when any item total is unknown. Never changes `status`. */
+  /**
+   * Informational only: null without a printed subtotal or when any item total is unknown. Never changes `status`.
+   * True if the subtotal equals all items, or the items before trailing service-charge/rounding lines.
+   */
   subtotalMatches: boolean | null;
   /** Human-readable explanation for the verify screen. */
   note: string;
