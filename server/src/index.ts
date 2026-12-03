@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { createApp } from "./app.js";
+import { createStore } from "./lib/store.js";
 import { PRIMARY_MODEL, ScanError, createGeminiScanner, createGenaiTransport, type ScanFn } from "./lib/gemini.js";
 
 // Load server/.env if present (Node 24 built-in; no dotenv). Never log its contents.
@@ -30,8 +31,11 @@ const scanReceipt: ScanFn = apiKey
 if (!apiKey) console.warn("GEMINI_API_KEY is not set: /api/scan will answer 503 AI_UNAVAILABLE.");
 
 const port = Number(process.env.PORT ?? 3001);
-const uploadsDir = path.join(findRepoRoot(here), "uploads");
+const repoRoot = findRepoRoot(here);
+const uploadsDir = path.join(repoRoot, "uploads");
+const dataDir = path.join(repoRoot, "data");
+const store = createStore(dataDir, path.join(dataDir, "seed.json"));
 
-createApp({ model: PRIMARY_MODEL, scanReceipt, uploadsDir }).listen(port, () => {
+createApp({ model: PRIMARY_MODEL, scanReceipt, uploadsDir, store }).listen(port, () => {
   console.log(`ReceiptLens API listening on http://localhost:${port}`);
 });

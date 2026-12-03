@@ -1,6 +1,8 @@
 import express, { type Express } from "express";
 import { HttpError, errorHandler } from "./errors.js";
 import type { ScanFn } from "./lib/gemini.js";
+import type { Store } from "./lib/store.js";
+import { receiptsRouter } from "./routes/receipts.js";
 import { scanRouter, type ScanLimits } from "./routes/scan.js";
 
 export interface AppDeps {
@@ -12,7 +14,9 @@ export interface AppDeps {
   uploadsDir: string;
   /** Per-IP scan limits; defaults to 8/minute and 60/day. */
   scanLimits?: ScanLimits;
-  // Later tasks add: store (Task 6), clientDist (Task 10).
+  /** Saved receipts (data/receipts.json); tests use a temp directory. */
+  store: Store;
+  // Task 10 adds clientDist.
 }
 
 export function createApp(deps: AppDeps): Express {
@@ -29,6 +33,7 @@ export function createApp(deps: AppDeps): Express {
   app.use("/api", scanRouter(deps));
 
   app.use(express.json({ limit: "1mb" }));
+  app.use("/api", receiptsRouter(deps));
 
   // Any other /api path is a JSON 404, never an HTML page.
   app.use("/api", (req, _res, next) => {

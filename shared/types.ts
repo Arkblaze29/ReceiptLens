@@ -62,3 +62,21 @@ export interface ScanResult {
   /** Server-generated stored filename `<uuid-v4>.<jpg|png|webp>`. */
   imageId: string;
 }
+
+/**
+ * A saved receipt. Same fields as an Extraction, except the currency is required (the user picks it on the
+ * verify form when the scan left it unclear) and the user's category, image and note are added.
+ */
+export interface Receipt extends Omit<Extraction, "currency"> {
+  id: string;
+  /** ISO timestamp; stats use it when `date` is null. */
+  createdAt: string;
+  currency: string;
+  category: Category;
+  /** The stored scan image `<uuid-v4>.<jpg|png|webp>`, or null for a manual entry. */
+  imageId: string | null;
+  note: string | null;
+}
+
+/** What the client sends to create or update a receipt. */
+export type ReceiptInput = Omit<Receipt, "id" | "createdAt">;

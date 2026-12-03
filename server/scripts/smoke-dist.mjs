@@ -30,8 +30,23 @@ assert.equal(typeof gemini.createGenaiTransport("smoke-test-key"), "function"); 
 // Task 4: the compiled app (express, multer, express-rate-limit, the scan route) builds under stock Node.
 const { createApp } = await import(new URL("../dist/server/src/app.js", import.meta.url).href);
 const upload = await import(new URL("../dist/server/src/lib/upload.js", import.meta.url).href);
-const app = createApp({ model: "smoke", scanReceipt: async () => ({}), uploadsDir: "unused" });
-assert.equal(typeof app.listen, "function");
+// Task 6: the compiled store reads the real seed and writes receipts.json in a temp folder.
+const { mkdtemp, rm } = await import("node:fs/promises");
+const { tmpdir } = await import("node:os");
+const { join } = await import("node:path");
+const { fileURLToPath } = await import("node:url");
+const { createStore } = await import(new URL("../dist/server/src/lib/store.js", import.meta.url).href);
+const { parseReceiptInput } = await import(new URL("../dist/server/src/lib/validate.js", import.meta.url).href);
+const smokeDir = await mkdtemp(join(tmpdir(), "receiptlens-smoke-"));
+try {
+  const store = createStore(smokeDir, fileURLToPath(new URL("../../data/seed.json", import.meta.url)));
+  assert.equal((await store.list()).length, 4);
+  const app = createApp({ model: "smoke", scanReceipt: async () => ({}), uploadsDir: "unused", store });
+  assert.equal(typeof app.listen, "function");
+} finally {
+  await rm(smokeDir, { recursive: true, force: true });
+}
+assert.equal(parseReceiptInput({ totalCents: 1.5 }).ok, false);
 assert.equal(upload.sniffImageType(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), "image/png");
 
-console.log("smoke-dist: OK (stock Node imported and ran dist/shared money, categories, totals and dist gemini, app, upload)");
+console.log("smoke-dist: OK (stock Node imported and ran dist/shared money, categories, totals and dist gemini, app, upload, store, validate)");

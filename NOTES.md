@@ -20,6 +20,10 @@ Decisions made and bugs fixed, for the README and Devpost write-up. Newest at th
 - **3 Dec — Currency in totals notes (task-02 N1):** a MYR receipt's check reads "MYR 12.00", not "$12.00"; amounts are never converted.
 - **3 Dec — Scan endpoint (Task 4):** the photo's type is decided by its magic bytes, never its filename or MIME type, so a HEIC renamed `.jpg` or a PDF is refused with a hint (set the iPhone camera to Most Compatible). The image is saved under a server-generated UUID only after the scan succeeds, so failed scans leave nothing on disk. Scans are limited per IP (8 a minute, 60 a day), counted before the upload is even parsed, to protect the shared demo's Gemini quota. The "is this date in the future?" check uses Singapore's date, not the server's UTC date.
 
+- **3 Dec — One image, one receipt (Task 6):** saving a receipt with an image already attached to another receipt answers 409 `IMAGE_IN_USE`, so deleting one receipt can never remove another's image.
+- **3 Dec — No card digits on save either (Task 6):** the payment-method filter also runs on what the user types in the verify or edit form, not just on scans.
+- **3 Dec — Seed dates (Task 6):** the seed stores "day N of this month / last month"; the store turns that into real Singapore dates on first load and on reset, never after today, so "this month" always has data.
+
 ## Bugs fixed
 - **2 Dec — Built shared code couldn't run in Node (found by Codex, task-02 B1):** `shared/` compiled as CommonJS but ran under the server's ESM package scope (`exports is not defined`). Tests and Vite didn't catch it because they run TypeScript source. Fixed with `shared/package.json` (`"type": "module"`); every server build now runs a plain-Node smoke check of `dist/`.
 - **2 Dec — Letters silently stripped from amounts (task-02 S1):** `toCents("abc12.30")` returned 1230. Now only `SGD`/`MYR`/`RM` and `S$`/`$` are recognised.

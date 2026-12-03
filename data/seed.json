@@ -1,0 +1,72 @@
+[
+  {
+    "when": { "monthsAgo": 0, "day": 1 },
+    "receipt": {
+      "merchant": "Greenleaf Mart (Demo)",
+      "currency": "SGD",
+      "items": [
+        { "name": "Sourdough loaf", "quantity": 1, "unitPriceCents": 320, "totalCents": 320 },
+        { "name": "Coffee beans 250g", "quantity": 1, "unitPriceCents": 1280, "totalCents": 1280 },
+        { "name": "Eggs (10)", "quantity": 1, "unitPriceCents": 400, "totalCents": 400 }
+      ],
+      "subtotalCents": 2000,
+      "taxCents": 180,
+      "totalCents": 2180,
+      "paymentMethod": "NETS",
+      "category": "Groceries",
+      "imageId": null,
+      "note": "Fictional demo receipt"
+    }
+  },
+  {
+    "when": { "monthsAgo": 0, "day": 2 },
+    "receipt": {
+      "merchant": "Kopi Corner (Demo)",
+      "currency": "SGD",
+      "items": [
+        { "name": "Kaya toast set", "quantity": 1, "unitPriceCents": 560, "totalCents": 560 },
+        { "name": "Kopi C", "quantity": 2, "unitPriceCents": 180, "totalCents": 360 }
+      ],
+      "subtotalCents": null,
+      "taxCents": null,
+      "totalCents": 920,
+      "paymentMethod": "Cash",
+      "category": "Dining",
+      "imageId": null,
+      "note": "Fictional demo receipt"
+    }
+  },
+  {
+    "when": { "monthsAgo": 1, "day": 18 },
+    "receipt": {
+      "merchant": "Harbourline Cabs (Demo)",
+      "currency": "SGD",
+      "items": [{ "name": "Trip fare", "quantity": null, "unitPriceCents": null, "totalCents": 1850 }],
+      "subtotalCents": null,
+      "taxCents": null,
+      "totalCents": 1850,
+      "paymentMethod": "VISA",
+      "category": "Transport",
+      "imageId": null,
+      "note": "Fictional demo receipt"
+    }
+  },
+  {
+    "when": { "monthsAgo": 1, "day": 25 },
+    "receipt": {
+      "merchant": "Brightway Pharmacy (Demo)",
+      "currency": "SGD",
+      "items": [
+        { "name": "Vitamin C tablets", "quantity": 1, "unitPriceCents": 990, "totalCents": 990 },
+        { "name": "Plasters", "quantity": 1, "unitPriceCents": 550, "totalCents": 550 }
+      ],
+      "subtotalCents": null,
+      "taxCents": null,
+      "totalCents": 1540,
+      "paymentMethod": "Mastercard",
+      "category": "Health",
+      "imageId": null,
+      "note": "Fictional demo receipt"
+    }
+  }
+]
