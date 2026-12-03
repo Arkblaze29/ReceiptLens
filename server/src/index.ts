@@ -2,7 +2,9 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { createApp } from "./app.js";
+import { createLock } from "./lib/lock.js";
 import { createStore } from "./lib/store.js";
+import { startPhotoSweep, sweepAbandonedPhotos } from "./lib/sweep.js";
 import { PRIMARY_MODEL, ScanError, createGeminiScanner, createGenaiTransport, type ScanFn } from "./lib/gemini.js";
 
 // Load server/.env if present (Node 24 built-in; no dotenv). Never log its contents.
@@ -36,6 +38,10 @@ const uploadsDir = path.join(repoRoot, "uploads");
 const dataDir = path.join(repoRoot, "data");
 const store = createStore(dataDir, path.join(dataDir, "seed.json"));
 
-createApp({ model: PRIMARY_MODEL, scanReceipt, uploadsDir, store }).listen(port, () => {
+// One image lock shared by the receipts routes and the photo clean-up (abandoned scans deleted after an hour).
+const imageLock = createLock();
+startPhotoSweep(() => sweepAbandonedPhotos({ store, uploadsDir, lock: imageLock }));
+
+createApp({ model: PRIMARY_MODEL, scanReceipt, uploadsDir, store, receiptHooks: { lock: imageLock } }).listen(port, () => {
   console.log(`ReceiptLens API listening on http://localhost:${port}`);
 });

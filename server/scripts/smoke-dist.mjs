@@ -43,6 +43,9 @@ try {
   assert.equal((await store.list()).length, 4);
   const { computeStats } = await import(new URL("../dist/server/src/lib/stats.js", import.meta.url).href);
   assert.equal(computeStats(await store.list(), "all", new Date()).count, 4);
+  const { sweepAbandonedPhotos } = await import(new URL("../dist/server/src/lib/sweep.js", import.meta.url).href);
+  const { createLock } = await import(new URL("../dist/server/src/lib/lock.js", import.meta.url).href);
+  assert.deepEqual(await sweepAbandonedPhotos({ store, uploadsDir: join(smokeDir, "no-uploads"), lock: createLock() }), []);
   const app = createApp({ model: "smoke", scanReceipt: async () => ({}), uploadsDir: "unused", store });
   assert.equal(typeof app.listen, "function");
 } finally {
@@ -51,4 +54,4 @@ try {
 assert.equal(parseReceiptInput({ totalCents: 1.5 }).ok, false);
 assert.equal(upload.sniffImageType(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), "image/png");
 
-console.log("smoke-dist: OK (stock Node imported and ran dist/shared money, categories, totals and dist gemini, app, upload, store, validate, stats)");
+console.log("smoke-dist: OK (stock Node imported and ran dist/shared money, categories, totals and dist gemini, app, upload, store, validate, stats, sweep)");

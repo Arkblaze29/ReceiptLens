@@ -16,7 +16,7 @@ export interface AppDeps {
   scanLimits?: ScanLimits;
   /** Saved receipts (data/receipts.json); tests use a temp directory. */
   store: Store;
-  /** Tests only: the image lock and file operations, to force exact interleavings. */
+  /** The image lock (index.ts shares it with the photo clean-up); tests also replace file operations. */
   receiptHooks?: ReceiptHooks;
   /** The clock for /api/stats months; tests fix it. */
   now?: () => Date;
