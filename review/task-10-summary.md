@@ -116,6 +116,8 @@
   - The same build with the local key scanned `docs/eval/adversarial-receipt.png` correctly (200, 8.7 s, total 2180), so the request itself is fine.
   - Shang re-entered `GEMINI_API_KEY` in Render; the deploy was live, and a scan still got a 400.
   - **Diagnostic change:** the failure log now adds Google's machine-readable codes, e.g. `(status 400, INVALID_ARGUMENT/API_KEY_INVALID)`. Only `error.status` and the ErrorInfo `reason` are read from the SDK's JSON error, and only if each matches `^[A-Z][A-Z0-9_]{0,63}$`. Google's free-text message and metadata are never logged, which keeps the Task 1/3 rule. There are 2 new tests in `server/test/gemini.test.ts`: the exact log line, and refusal of free text, lower case, over-long codes, non-JSON and non-errors.
+  - **Result:** the live log read `(status 400, FAILED_PRECONDITION)`, with no ErrorInfo reason. Per Google forum reports, this is most likely the location check on the caller's IP. Render Singapore's outbound ranges (74.220.52.0/24, 74.220.60.0/24) geolocate to SG and US on ipinfo, which doesn't confirm it.
+  - **Shang's decision:** move to Oregon as a new service, `receiptlens-us`. Render can't change a region, and a Blueprint sync never deletes a service, so the Singapore one is deleted by hand. The hop count must be re-measured there, and the URL above will change.
 
 ## Live part (remaining)
 1. **Shang** pushes `main` to GitHub and creates the service: either New → Blueprint, choosing `render.yaml`, or a web service set up by hand from NOTES' settings. He enters `GEMINI_API_KEY` when prompted.

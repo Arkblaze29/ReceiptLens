@@ -4,10 +4,14 @@
 # restarts or redeploys; the server re-seeds the 4 fictional receipts on start. The UI says so.
 services:
   - type: web
-    name: receiptlens
+    # Oregon, not Singapore (4 Dec): from Render Singapore every Gemini call failed with 400 FAILED_PRECONDITION,
+    # most likely Google's location check on the caller's IP (inferred from forum reports), while the same key and
+    # code worked locally. Render can't move a service between regions, so this is a new service under a new name;
+    # the Singapore one is deleted by hand.
+    name: receiptlens-us
     runtime: node
     plan: free
-    region: singapore
+    region: oregon
     # Node: package.json "engines" ">=24 <25" (Render's documented fallback when NODE_VERSION/.node-version are unset).
     # Both packages need their devDependencies (TypeScript, Vite) to build; Render sets NODE_ENV=production
     # only at runtime, so npm ci installs them.
@@ -19,8 +23,9 @@ services:
       # Set by Shang in the Render dashboard when the Blueprint is created; never committed.
       - key: GEMINI_API_KEY
         sync: false
-      # Measured on the live service, 4 Dec (NOTES.md, "Render client address check"): requests arrive through
-      # Cloudflare and a Render internal proxy, so the client is 3 hops back. 1 would key the scan limit on
-      # Render's internal addresses (shared by everyone); 4 would trust a client-forged entry.
+      # Measured on the Singapore service, 4 Dec, and to be re-checked on Oregon (NOTES.md, "Render client
+      # address check"): requests arrive through Cloudflare and a Render internal proxy, so the client is 3 hops
+      # back. 1 would key the scan limit on Render's internal addresses (shared by everyone); 4 would trust a
+      # client-forged entry.
       - key: TRUST_PROXY_HOPS
         value: "3"
