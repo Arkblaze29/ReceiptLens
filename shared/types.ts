@@ -31,3 +31,17 @@ export interface TotalsCheck {
   /** Human-readable explanation for the verify screen. */
   note: string;
 }
+
+/** What Gemini read from a receipt, after server-side normalising. Unreadable fields are null, never guessed. */
+export interface Extraction {
+  merchant: string | null;
+  /** YYYY-MM-DD, or null if missing or not a real date. */
+  date: string | null;
+  /** ISO 4217 code; "SGD" when not shown. Non-SGD amounts are never converted. */
+  currency: string;
+  items: LineItem[];
+  subtotalCents: number | null;
+  taxCents: number | null;
+  totalCents: number | null;
+  paymentMethod: string | null;
+}

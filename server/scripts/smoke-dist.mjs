@@ -15,5 +15,16 @@ const line = (totalCents) => ({ name: null, quantity: null, unitPriceCents: null
 const check = totals.checkTotals([line(10000), line(1000)], null, 990, 11990);
 assert.equal(check.status, "match");
 assert.match(check.note, /\$119\.90/); // formatCents reached through totals' own import of money
+assert.match(totals.checkTotals([line(1200)], null, null, 1200, "MYR").note, /MYR 12\.00/);
 
-console.log("smoke-dist: OK (stock Node imported and ran dist/shared money, categories, totals)");
+// Task 3: the compiled Gemini module, which imports @google/genai and zod, loads and runs under stock Node.
+const gemini = await import(new URL("../dist/server/src/lib/gemini.js", import.meta.url).href);
+const scan = gemini.normaliseExtraction(
+  { readable: true, merchant: "Smoke Mart", date: "2026-01-02", currency: "SGD", items: [{ name: "A", total: "1.50" }], total: "1.50" },
+  "2026-12-03",
+);
+assert.equal(scan.extraction.totalCents, 150);
+assert.equal(scan.totalsCheck.status, "match");
+assert.equal(typeof gemini.createGenaiTransport("smoke-test-key"), "function"); // SDK constructs; no request is made
+
+console.log("smoke-dist: OK (stock Node imported and ran dist/shared money, categories, totals and dist gemini)");

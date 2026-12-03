@@ -13,12 +13,14 @@ const TOO_LARGE = "Amounts are too large or not whole cents, so they can't be ch
  * Order: unknown → items === total → items + tax === total → mismatch. No tolerance, no inferred adjustments.
  * All arithmetic is exact (BigInt); any input or intermediate outside the safe-integer range gives
  * `unknown` — never a match from rounded numbers (review task-02 S2).
+ * `currency` only changes how amounts are written in the note (review task-02 N1); nothing is converted.
  */
 export function checkTotals(
   items: LineItem[],
   subtotalCents: number | null,
   taxCents: number | null,
   totalCents: number | null,
+  currency = "SGD",
 ): TotalsCheck {
   const unknown = (itemsSumCents: number, subtotalMatches: boolean | null, note: string): TotalsCheck => ({
     itemsSumCents, totalCents, status: "unknown", basis: null, diffCents: null, subtotalMatches, note,
@@ -48,7 +50,7 @@ export function checkTotals(
   }
 
   const totalB = BigInt(totalCents);
-  const fmt = (c: number) => formatCents(c);
+  const fmt = (c: number) => formatCents(c, currency);
 
   if (sumB === totalB) {
     return {

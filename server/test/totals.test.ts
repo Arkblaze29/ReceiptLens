@@ -127,3 +127,36 @@ describe("checkTotals exact arithmetic", () => {
     expect(r).toMatchObject({ status: "match", itemsSumCents: Number.MAX_SAFE_INTEGER });
   });
 });
+
+describe("checkTotals currency in notes (review task-02 N1)", () => {
+  it("MYR match note uses MYR, no $", () => {
+    const r = checkTotals([item(500), item(700)], null, null, 1200, "MYR");
+    expect(r).toMatchObject({ status: "match", itemsSumCents: 1200, totalCents: 1200 });
+    expect(r.note).toContain("MYR 12.00");
+    expect(r.note).not.toContain("$");
+  });
+
+  it("MYR items+tax match note uses MYR, no $", () => {
+    const r = checkTotals([item(1000)], null, 90, 1090, "MYR");
+    expect(r).toMatchObject({ status: "match", basis: "items+tax" });
+    expect(r.note).toContain("MYR 0.90");
+    expect(r.note).not.toContain("$");
+  });
+
+  it("MYR mismatch notes use MYR, amounts unchanged", () => {
+    const noTax = checkTotals([item(1000)], null, null, 1200, "MYR");
+    expect(noTax).toMatchObject({ status: "mismatch", diffCents: 200 });
+    expect(noTax.note).toContain("MYR 12.00");
+    expect(noTax.note).toContain("MYR 2.00");
+    expect(noTax.note).not.toContain("$");
+    const withTax = checkTotals([item(1000)], null, 90, 1200, "MYR");
+    expect(withTax).toMatchObject({ status: "mismatch", basis: "items+tax", diffCents: 110 });
+    expect(withTax.note).toContain("MYR 10.90");
+    expect(withTax.note).not.toContain("$");
+  });
+
+  it("defaults to SGD", () => {
+    expect(checkTotals([item(1200)], null, null, 1200).note).toContain("$12.00");
+    expect(checkTotals([item(1200)], null, null, 1200, "SGD").note).toContain("$12.00");
+  });
+});
