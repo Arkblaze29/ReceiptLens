@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatCents } from '../../../shared/money'
 import type { Receipt, Stats, StatsRange } from '../../../shared/types'
 import { api, ApiFailure } from '../lib/api'
@@ -22,6 +22,7 @@ export function Dashboard({ onOpen, onScan }: { onOpen: (r: Receipt) => void; on
   const [range, setRange] = useState<StatsRange>('this-month')
   const [attempt, setAttempt] = useState(0)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
 
   // Every request names its range; the server has no default (carried from Task 7). Only the newest answer is used.
   useEffect(() => {
@@ -40,7 +41,9 @@ export function Dashboard({ onOpen, onScan }: { onOpen: (r: Receipt) => void; on
 
   return (
     <section className="dashboard">
-      <h1 className="page-title">Dashboard</h1>
+      <h1 ref={heading} className="page-title" tabIndex={-1}>
+        Dashboard
+      </h1>
 
       <div className="ranges" role="group" aria-label="Period">
         {RANGES.map((r) => (
@@ -64,6 +67,8 @@ export function Dashboard({ onOpen, onScan }: { onOpen: (r: Receipt) => void; on
             type="button"
             className="btn"
             onClick={() => {
+              // This button goes while the dashboard reloads; move focus to the heading first so it isn't lost.
+              heading.current?.focus()
               setLoaded(null)
               setAttempt((n) => n + 1)
             }}

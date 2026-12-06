@@ -136,7 +136,11 @@ describe('dashboard', () => {
     })
     await openDashboard()
     expect(screen.getByRole('alert').textContent).toContain('Try later.')
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    const retry = screen.getByRole('button', { name: 'Try again' })
+    retry.focus()
+    fireEvent.click(retry)
+    // The button goes while the dashboard reloads; keyboard focus moves to the heading, not the top of the page.
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Dashboard' }))
     await flush()
     expect(screen.getByText('$31.00')).toBeTruthy()
   })
