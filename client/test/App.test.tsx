@@ -1,7 +1,7 @@
 // Screen tests for review task-08 S1: a scan or save that finishes after the user moved on must not replace what
 // they are doing now. fetch is stubbed and held open by hand; no server, no Gemini.
 import { StrictMode } from 'react'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
 
@@ -166,6 +166,16 @@ describe('focus on navigation', () => {
     expect(document.activeElement).toBe(h1())
   })
 
+  it('leaves focus on a control the user moved to while the scan was reading', async () => {
+    render(<App />)
+    chooseFile()
+    const dashboardTab = within(screen.getByRole('navigation')).getByRole('button', { name: 'Dashboard' })
+    dashboardTab.focus()
+    await release('scan', scanResult)
+    expect(h1().textContent).toBe('Check what was read')
+    expect(document.activeElement).toBe(dashboardTab)
+  })
+
   it("doesn't take focus away from the form when a save fails", async () => {
     render(<App />)
     enterByHand()
@@ -173,6 +183,9 @@ describe('focus on navigation', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Amount' }), { target: { value: '9.99' } })
     save.focus()
     fireEvent.click(save)
+    // A browser drops focus from the disabled Save button; make that explicit rather than rely on jsdom doing it.
+    save.blur()
+    expect(document.activeElement).toBe(document.body)
     await act(async () => {
       held.save!.resolve(json(500, { error: { code: 'INTERNAL', message: 'Synthetic failure' } }))
       await new Promise((r) => setTimeout(r, 0))

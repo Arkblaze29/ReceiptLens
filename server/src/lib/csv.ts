@@ -22,7 +22,7 @@ export function centsToDecimal(cents: number | null): string {
  * small-form = + - (U+FE66, U+FE62, U+FE63) and the minus sign (U+2212) are guarded too, as a precaution: it's
  * unverified whether any spreadsheet treats them as formula starters.
  */
-const FORMULA_START = /^[=+\-@\t\r\n＝＋－＠﹢﹣﹦−]/;
+const FORMULA_START = /^[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20\uFE62\uFE63\uFE66\u2212]/;
 
 /**
  * One RFC 4180 text cell. Text starting with a formula character gets a leading apostrophe, so that receipt text
@@ -54,5 +54,5 @@ export function receiptsToCsv(receipts: Receipt[]): string {
       csvCell(r.createdAt),
     ].join(","),
   );
-  return `﻿${[CSV_HEADER.join(","), ...rows].map((line) => `${line}\r\n`).join("")}`;
+  return `\uFEFF${[CSV_HEADER.join(","), ...rows].map((line) => `${line}\r\n`).join("")}`;
 }

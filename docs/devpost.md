@@ -40,7 +40,7 @@ ReceiptLens is for anyone who keeps paper receipts and wants to know where the m
   - runs a totals check (items, or items plus GST, against the printed total);
   - suggests the category itself from keywords.
 - **App:** React 19 + Vite + TypeScript on the client; Node 24 + Express 5 + TypeScript on the server; a JSON file store with atomic writes. It runs as one web service on Render.
-- **How the work was split:** Shang directed the project and made the decisions. **Claude Code (Claude Opus 5.5)** wrote the code, tests and docs. **Codex (Sol 6.1)** reviewed every task independently. Tasks 00–10 each went back for fixes until Codex said they were ready to ship; the final task's review was still in progress when this was written.
+- **How the work was split:** Shang directed the project and made the decisions. **Claude Code (Claude Opus 5.5)** wrote the code, tests and docs. **Codex (Sol 6.1)** reviewed every task independently. Every task, 00–11, ended with Codex saying it was ready to ship; all but one went back for fixes first.
 
 ## Representative input and output
 
@@ -67,7 +67,7 @@ ReceiptLens is for anyone who keeps paper receipts and wants to know where the m
 - The full loop works on a phone on the live site: photograph, read, correct, save, dashboard.
 - **Money is exact.** Amounts are integer cents from the printed string to the dashboard, with exact sums.
 - **No made-up numbers from the app itself.** A blank total never counts as $0, other currencies are flagged instead of being silently converted, and nothing the AI reads is saved until a person has checked it. The AI can still guess, which is what the check screen is for.
-- **Over 580 automated tests** (555 server, 39 client screen tests), none of which call Gemini. Tasks 00–10 also passed an independent AI review; the final task was still in review.
+- **Over 580 automated tests** (555 server, 40 client screen tests), none of which call Gemini. Every task also passed an independent AI review.
 
 ## What we learned
 

@@ -120,7 +120,7 @@ No login: it is a single shared demo.
 
 ## Testing
 
-- **Automated tests:** 555 server tests in 23 files, and 39 client screen tests in 3 files, run with vitest; the client tests use jsdom and Testing Library.
+- **Automated tests:** 555 server tests in 23 files, and 40 client screen tests in 3 files, run with vitest; the client tests use jsdom and Testing Library.
   - They cover money parsing, the totals check, categories, normalising Gemini's output, the scan route, the store and its concurrency, stats, CSV export, production file serving and the screens.
   - Unit tests never call Gemini: the scanner is injected and faked.
 - **Real receipts (3 Dec):** 5 scans on the live model: 4 of Shang's own receipts (not published) and the fictional adversarial one.
@@ -133,7 +133,7 @@ No login: it is a single shared demo.
     **Still happening:** the guessed date, and the promo receipt's misaligned lines, which now leave prices blank so the check says "unknown" instead of passing them.
   - A deliberately blurry fictional receipt correctly got "unreadable".
   - Details are in [NOTES.md](NOTES.md#live-evaluation-task-5-3-dec).
-- **Independent review:** every task was reviewed by Codex, a second AI, in rounds. Tasks 00–10 each went back for fixes until Codex said SHIP; this final task (11) is still in review. The findings and responses are in [`review/`](review/).
+- **Independent review:** every task was reviewed by Codex, a second AI, in rounds. Every task, 00–11, ended with Codex's verdict SHIP; all but one went back for fixes at least once first. The findings and responses are in [`review/`](review/).
 - **Deployed:**
   - the full loop (scan, correct, save, dashboard, reset) on the live Render service, including from a phone;
   - the rate limiter's client address measured behind Render's proxies.

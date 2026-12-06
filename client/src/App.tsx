@@ -50,16 +50,23 @@ export default function App() {
     return localPreview.current.url
   }
 
+  // The view a scan result opened, so the focus effect can tell it from one the user asked for.
+  const scanResultView = useRef<View | null>(null)
+  const showScanResult = (next: View) => {
+    scanResultView.current = next
+    setView(next)
+  }
+
   const scan = (f: File) => {
     const preview = previewOf(f)
     setView({ name: 'scanning', file: f, preview })
     return runLatest(
       latest,
       () => api.scan(f),
-      (result) => setView({ name: 'verify', scan: result, preview: api.imageUrl(result.imageId) }),
+      (result) => showScanResult({ name: 'verify', scan: result, preview: api.imageUrl(result.imageId) }),
       (e) => {
         const message = e instanceof ApiFailure ? e.message : 'Scanning failed. Try again.'
-        setView({ name: 'failed', file: f, preview, message })
+        showScanResult({ name: 'failed', file: f, preview, message })
       },
     )
   }
@@ -96,6 +103,12 @@ export default function App() {
     focusedView.current = view
     const main = mainRef.current
     if (!main) return
+    // A scan result arrives on its own after 5–15 s: if the user has moved focus elsewhere meanwhile (say, to a
+    // tab), leave it there. Focus still on <main> (where the reading screen put it), the body or nowhere moves on.
+    if (scanResultView.current === view) {
+      const active = document.activeElement
+      if (active !== null && active !== document.body && active !== main) return
+    }
     const control = main.querySelector<HTMLElement>('[data-focus-on-view]')
     const target = main.querySelector<HTMLElement>('h1') ?? control ?? main
     // Only the heading or <main> need tabIndex -1; a button is focusable already and must stay in the tab order.

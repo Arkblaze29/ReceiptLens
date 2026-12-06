@@ -14,7 +14,7 @@ const receipt = (over: Partial<Receipt> = {}): Receipt => ({
 });
 
 /** Splits our own output back into rows of raw lines; enough for fields without line breaks. */
-const lines = (csv: string) => csv.replace(/^﻿/, "").split("\r\n");
+const lines = (csv: string) => csv.replace(/^\uFEFF/, "").split("\r\n");
 
 describe("centsToDecimal", () => {
   it.each([
@@ -74,7 +74,7 @@ describe("csvCell", () => {
 describe("receiptsToCsv", () => {
   it("starts with a BOM (so Excel reads UTF-8) and the header, and uses CRLF", () => {
     const csv = receiptsToCsv([]);
-    expect(csv.startsWith("﻿")).toBe(true);
+    expect(csv.startsWith("\uFEFF")).toBe(true);
     expect(lines(csv)).toEqual([CSV_HEADER.join(","), ""]);
   });
 
