@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { CATEGORIES } from '../../../shared/categories'
 import type { ReceiptInput } from '../../../shared/types'
 import { ApiFailure } from '../lib/api'
@@ -49,6 +49,12 @@ export function ReceiptForm({ initial, warnings = [], photoUrl, submitLabel, onS
   const [draft, setDraft] = useState(initial)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<ApiFailure | null>(null)
+  // The Save button is disabled while saving, so the browser drops its focus; after a failed save, give it back
+  // so keyboard users stay in the form (the error itself is announced by role="alert").
+  const submitButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (saveError && !saving) submitButton.current?.focus()
+  }, [saveError, saving])
   const check = checkDraft(draft)
   const { errors, totals } = check
   const unpriced = draft.items.filter((it) => it.total.trim() === '').length
@@ -249,7 +255,7 @@ export function ReceiptForm({ initial, warnings = [], photoUrl, submitLabel, onS
       )}
 
       <div className="savebar">
-        <button type="submit" className="btn btn--primary" disabled={!check.input || saving}>
+        <button ref={submitButton} type="submit" className="btn btn--primary" disabled={!check.input || saving}>
           {saving ? 'Saving…' : submitLabel}
         </button>
         <button type="button" className="btn btn--quiet" onClick={onCancel}>

@@ -18,9 +18,11 @@ export function centsToDecimal(cents: number | null): string {
 
 /**
  * Characters that can start a formula in a spreadsheet (OWASP "CSV injection"): = + - @, tab, CR, LF, and the
- * full-width = + - @ (U+FF1D, U+FF0B, U+FF0D, U+FF20), which some locales also accept (review task-11 S1).
+ * full-width = + - @ (U+FF1D, U+FF0B, U+FF0D, U+FF20), which some locales also accept (review task-11 S1). The
+ * small-form = + - (U+FE66, U+FE62, U+FE63) and the minus sign (U+2212) are guarded too, as a precaution: it's
+ * unverified whether any spreadsheet treats them as formula starters.
  */
-const FORMULA_START = /^[=+\-@\t\r\n＝＋－＠]/;
+const FORMULA_START = /^[=+\-@\t\r\n＝＋－＠﹢﹣﹦−]/;
 
 /**
  * One RFC 4180 text cell. Text starting with a formula character gets a leading apostrophe, so that receipt text

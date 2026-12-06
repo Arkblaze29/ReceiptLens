@@ -120,7 +120,7 @@ No login: it is a single shared demo.
 
 ## Testing
 
-- **Automated tests:** 551 server tests in 23 files, and 37 client screen tests in 3 files, run with vitest; the client tests use jsdom and Testing Library.
+- **Automated tests:** 555 server tests in 23 files, and 38 client screen tests in 3 files, run with vitest; the client tests use jsdom and Testing Library.
   - They cover money parsing, the totals check, categories, normalising Gemini's output, the scan route, the store and its concurrency, stats, CSV export, production file serving and the screens.
   - Unit tests never call Gemini: the scanner is injected and faked.
 - **Real receipts (3 Dec):** 5 scans on the live model: 4 of Shang's own receipts (not published) and the fictional adversarial one.
@@ -145,6 +145,7 @@ No login: it is a single shared demo.
 - **Shared, temporary demo.** The JSON file store and photos live on Render's free plan, whose disk is wiped when the service sleeps (after 15 minutes idle), restarts or redeploys. The four sample receipts come back each time.
 - **Cold start.** Waking from sleep takes about a minute.
 - **SGD only for totals.** Other currencies are kept and flagged, but never converted or added to the SGD totals.
+- **CSV download errors aren't shown in the app.** "Download CSV" is a plain download link, so if the server fails to build the file, the browser's own download bar reports the failure (or, in some browsers, saves the error text as the .csv). Nothing appears on the receipts page.
 - **Merchant grouping** uses the tidied name only, so "Kopi Corner" and "Kopi Corner Pte Ltd" are two shops.
 - **Gemini region checks.** From Render's Singapore region every Gemini call was refused (400 `FAILED_PRECONDITION`), so the service runs in Oregon (details in [NOTES.md](NOTES.md)).
 - No accounts, budgets or multi-currency conversion.

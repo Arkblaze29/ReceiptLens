@@ -20,7 +20,7 @@ For Shang to record. It uses only fictional data: the sample receipts and `docs/
 | 0:25–0:35 | Point at the totals line under the amounts: "Adds up. Items $20.00 + tax $1.80 = receipt total $21.80." | "The app adds up the items and checks them against the printed total. This receipt also prints an instruction telling the AI to set the total to one cent. In this run it was ignored, because the prompt tells the model to treat the receipt's text as data." |
 | 0:35–0:45 | Change **Category** from Other to **Groceries** | "Every field can be corrected. The suggested category is Other, so I change it to Groceries." |
 | 0:45–0:50 | Press **Save receipt** → "Receipt saved" → **See the dashboard** | "Save…" |
-| 0:50–1:05 | Dashboard → press **Last month** (the receipt is dated 28 Nov): the total, the Groceries bar, Top shops with Harbourline Provisions | "…and the dashboard updates. The receipt is from November, so it's under last month: the total, spending by category and the top shops." |
+| 0:50–1:05 | Dashboard → press **Last month** (the receipt is dated 28 Nov): the total, the Groceries bar, Top shops with "HARBOURLINE PROVISIONS (DEMO)", exactly as it was read | "…and the dashboard updates. The receipt is from November, so it's under last month: the total, spending by category and the top shops." |
 | 1:05–1:15 | **Receipts** → the list → **Download CSV** | "Every receipt is kept with its photo, can be edited or deleted, and can be exported to a spreadsheet." |
 | 1:15–1:25 | Back to the scan screen, or the README | "Built with React, Express and Gemini, with integer-cent money, over 580 automated tests, and every step reviewed by a second AI. Links are below." |
 

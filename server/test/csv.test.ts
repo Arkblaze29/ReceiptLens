@@ -55,6 +55,8 @@ describe("csvCell", () => {
     "=1+1", "+65 1234", "-2+3", "@SUM(A1)", "\tTab", "\rCR", "\nLF",
     // Full-width forms, which some spreadsheet locales also treat as formula starters (review task-11 S1).
     "＝1+1", "＋65", "－2+3", "＠SUM(1)",
+    // Small-form = + - and the minus sign: same look-alike family, guarded as a precaution (code review, 6 Dec).
+    "﹦1+1", "﹢65", "﹣2+3", "−2+3",
   ])(
     "neutralises a text cell that a spreadsheet would run as a formula: %j",
     (value) => {

@@ -85,9 +85,9 @@ export default function App() {
   }
   const open = (receipt: Receipt) => go({ name: 'detail', receipt })
 
-  // Every view change after the first render moves focus to the new view's heading (or to <main> when it has
-  // none), so keyboard and screen-reader users start at the top of the new screen. A failed save keeps the view,
-  // so focus stays in the form.
+  // Every view change after the first render moves focus to the new view's heading, so keyboard and screen-reader
+  // users start at the top of the new screen. A failed scan has no heading: focus goes to its "Try again" button
+  // (marked data-focus-on-view), else to <main>. A failed save keeps the view, so focus stays in the form.
   const mainRef = useRef<HTMLElement>(null)
   // Compared by identity, not a "first run" flag, so StrictMode's double effect run doesn't count as a change.
   const focusedView = useRef(view)
@@ -96,8 +96,10 @@ export default function App() {
     focusedView.current = view
     const main = mainRef.current
     if (!main) return
-    const target = main.querySelector<HTMLElement>('h1') ?? main
-    target.tabIndex = -1
+    const control = main.querySelector<HTMLElement>('[data-focus-on-view]')
+    const target = main.querySelector<HTMLElement>('h1') ?? control ?? main
+    // Only the heading or <main> need tabIndex -1; a button is focusable already and must stay in the tab order.
+    if (target !== control) target.tabIndex = -1
     target.focus()
   }, [view])
 
@@ -138,7 +140,7 @@ export default function App() {
               <div className="alert alert--error" role="alert">
                 <p>{view.message}</p>
                 <div className="alert__actions">
-                  <button type="button" className="btn btn--primary" onClick={() => void scan(view.file)}>
+                  <button type="button" className="btn btn--primary" data-focus-on-view onClick={() => void scan(view.file)}>
                     Try again
                   </button>
                   <button type="button" className="btn" onClick={() => go({ name: 'manual' })}>
@@ -172,7 +174,8 @@ export default function App() {
         )}
 
         {view.name === 'saved' && (
-          <section className="saved" role="status">
+          <section className="saved">
+            {/* No role="status": focus moves to the heading, which announces it; a live region would read it twice. */}
             <h1 className="page-title">Receipt saved</h1>
             <p>
               {view.receipt.merchant ?? 'Receipt'}

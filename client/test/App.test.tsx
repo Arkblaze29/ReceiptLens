@@ -178,6 +178,17 @@ describe('focus on navigation', () => {
       await new Promise((r) => setTimeout(r, 0))
     })
     expect(h1().textContent).toBe('Enter a receipt')
-    expect(document.activeElement).not.toBe(h1())
+    expect(document.activeElement).toBe(save)
+  })
+
+  it('moves focus to "Try again" when a scan fails', async () => {
+    render(<App />)
+    chooseFile()
+    await act(async () => {
+      held.scan!.resolve(json(422, { error: { code: 'UNREADABLE', message: 'Synthetic unreadable photo.' } }))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    expect(screen.getByRole('alert').textContent).toContain('Synthetic unreadable photo.')
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' }))
   })
 })
