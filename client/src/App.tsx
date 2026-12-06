@@ -38,6 +38,7 @@ export default function App() {
   const [latest] = useState(createLatest)
   const go = (next: View) => {
     latest.invalidate()
+    setAnnouncement('')
     setView(next)
   }
   // One local preview URL at a time: the previous one is released when another photo is chosen.
@@ -59,7 +60,8 @@ export default function App() {
   // The view a scan result opened, so the focus effect can tell it from one the user asked for.
   const scanResultView = useRef<View | null>(null)
   // Said by a screen-reader-only live region when a scan result leaves focus where the user moved it, so they
-  // still learn the result is ready; empty otherwise, so a focused heading isn't announced twice.
+  // still learn the result is ready; empty otherwise, so a focused heading isn't announced twice. Cleared when the
+  // user moves on (go, or a save), so later screens don't keep an old message.
   const [announcement, setAnnouncement] = useState('')
   const showScanResult = (next: View, said: string) => {
     scanResultView.current = next
@@ -81,7 +83,8 @@ export default function App() {
         ),
       (e) => {
         const message = e instanceof ApiFailure ? e.message : 'Scanning failed. Try again.'
-        showScanResult({ name: 'failed', file: f, preview, message }, `Scanning failed. ${message}`)
+        // The failed view's role="alert" already reads out the message; the live region only says what happened.
+        showScanResult({ name: 'failed', file: f, preview, message }, 'Scanning failed.')
       },
     )
   }
@@ -90,7 +93,10 @@ export default function App() {
   const saved = async (input: ReceiptInput) => {
     const token = latest.begin()
     const receipt = await api.createReceipt(input)
-    if (latest.isCurrent(token)) setView({ name: 'saved', receipt })
+    if (latest.isCurrent(token)) {
+      setAnnouncement('')
+      setView({ name: 'saved', receipt })
+    }
   }
 
   // Edit and delete follow the same rule: errors go back to the screen that asked, success moves on only if the

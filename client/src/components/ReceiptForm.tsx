@@ -253,10 +253,15 @@ export function ReceiptForm({ initial, warnings = [], photoUrl, submitLabel, onS
             <button
               type="button"
               className="btn"
-              onClick={() => {
+              onClick={(e) => {
                 set('imageId', null)
-                // This button disappears once the photo is dropped; move focus to Save first so it isn't lost.
-                submitButton.current?.focus()
+                // This button disappears once the photo is dropped; move focus first so it isn't lost: to Save, or,
+                // when Save is disabled by an invalid draft, to the first marked field (else the first input).
+                const form = e.currentTarget.form
+                const target = check.input
+                  ? submitButton.current
+                  : (form?.querySelector<HTMLElement>('[aria-describedby]') ?? form?.querySelector<HTMLElement>('input'))
+                target?.focus()
               }}
             >
               Save without the photo

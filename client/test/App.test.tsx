@@ -176,6 +176,21 @@ describe('focus on navigation', () => {
     expect(document.activeElement).toBe(dashboardTab)
     // Focus didn't move, so a live region says the result is ready.
     expect(screen.getByText('Receipt read. Check what was read.').getAttribute('role')).toBe('status')
+    // Moving on clears it, so a later screen doesn't keep an old message.
+    goHome()
+    expect(screen.queryByText('Receipt read. Check what was read.')).toBeNull()
+  })
+
+  it('says only "Scanning failed." when a failed scan leaves focus where the user moved it (the alert has the message)', async () => {
+    render(<App />)
+    chooseFile()
+    within(screen.getByRole('navigation')).getByRole('button', { name: 'Dashboard' }).focus()
+    await act(async () => {
+      held.scan!.resolve(json(422, { error: { code: 'UNREADABLE', message: 'Synthetic unreadable photo.' } }))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    expect(screen.getByText('Scanning failed.').getAttribute('role')).toBe('status')
+    expect(screen.getByRole('alert').textContent).toContain('Synthetic unreadable photo.')
   })
 
   it('keeps focus in the form after "Save without the photo"', async () => {
@@ -192,6 +207,25 @@ describe('focus on navigation', () => {
     fireEvent.click(withoutPhoto)
     expect(screen.queryByRole('button', { name: 'Save without the photo' })).toBeNull()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save receipt' }))
+  })
+
+  it('moves focus to the marked field after "Save without the photo" when the draft is invalid (review task-11 N3)', async () => {
+    render(<App />)
+    chooseFile()
+    await release('scan', scanResult)
+    fireEvent.click(screen.getByRole('button', { name: 'Save receipt' }))
+    await act(async () => {
+      held.save!.resolve(json(409, { error: { code: 'IMAGE_IN_USE', message: 'Synthetic conflict' } }))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    const amount = screen.getByRole('textbox', { name: 'Amount' })
+    fireEvent.change(amount, { target: { value: 'not money' } })
+    expect((screen.getByRole('button', { name: 'Save receipt' }) as HTMLButtonElement).disabled).toBe(true)
+    const withoutPhoto = screen.getByRole('button', { name: 'Save without the photo' })
+    withoutPhoto.focus()
+    fireEvent.click(withoutPhoto)
+    expect(screen.queryByRole('button', { name: 'Save without the photo' })).toBeNull()
+    expect(document.activeElement).toBe(amount)
   })
 
   it("doesn't take focus away from the form when a save fails", async () => {
