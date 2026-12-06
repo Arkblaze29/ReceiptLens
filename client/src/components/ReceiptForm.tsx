@@ -250,7 +250,15 @@ export function ReceiptForm({ initial, warnings = [], photoUrl, submitLabel, onS
                 : saveError.message}
           </p>
           {photoProblem && draft.imageId && (
-            <button type="button" className="btn" onClick={() => set('imageId', null)}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                set('imageId', null)
+                // This button disappears once the photo is dropped; move focus to Save first so it isn't lost.
+                submitButton.current?.focus()
+              }}
+            >
               Save without the photo
             </button>
           )}

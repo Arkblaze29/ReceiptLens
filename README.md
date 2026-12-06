@@ -120,7 +120,7 @@ No login: it is a single shared demo.
 
 ## Testing
 
-- **Automated tests:** 555 server tests in 23 files, and 40 client screen tests in 3 files, run with vitest; the client tests use jsdom and Testing Library.
+- **Automated tests:** 555 server tests in 23 files, and 41 client screen tests in 3 files, run with vitest; the client tests use jsdom and Testing Library.
   - They cover money parsing, the totals check, categories, normalising Gemini's output, the scan route, the store and its concurrency, stats, CSV export, production file serving and the screens.
   - Unit tests never call Gemini: the scanner is injected and faked.
 - **Real receipts (3 Dec):** 5 scans on the live model: 4 of Shang's own receipts (not published) and the fictional adversarial one.

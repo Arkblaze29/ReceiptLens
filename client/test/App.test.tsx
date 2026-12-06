@@ -82,7 +82,7 @@ describe('late results after navigation (review task-08 S1)', () => {
   it("a scan that finishes after the user started a manual receipt doesn't replace it", async () => {
     render(<App />)
     chooseFile()
-    expect(screen.getByRole('status').textContent).toContain('Reading receipt')
+    expect(screen.getByText(/Reading receipt/).getAttribute('role')).toBe('status')
     goHome()
     enterByHand()
     fireEvent.change(shop(), { target: { value: 'New manual work' } })
@@ -174,6 +174,24 @@ describe('focus on navigation', () => {
     await release('scan', scanResult)
     expect(h1().textContent).toBe('Check what was read')
     expect(document.activeElement).toBe(dashboardTab)
+    // Focus didn't move, so a live region says the result is ready.
+    expect(screen.getByText('Receipt read. Check what was read.').getAttribute('role')).toBe('status')
+  })
+
+  it('keeps focus in the form after "Save without the photo"', async () => {
+    render(<App />)
+    chooseFile()
+    await release('scan', scanResult)
+    fireEvent.click(screen.getByRole('button', { name: 'Save receipt' }))
+    await act(async () => {
+      held.save!.resolve(json(409, { error: { code: 'IMAGE_IN_USE', message: 'Synthetic conflict' } }))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    const withoutPhoto = screen.getByRole('button', { name: 'Save without the photo' })
+    withoutPhoto.focus()
+    fireEvent.click(withoutPhoto)
+    expect(screen.queryByRole('button', { name: 'Save without the photo' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save receipt' }))
   })
 
   it("doesn't take focus away from the form when a save fails", async () => {

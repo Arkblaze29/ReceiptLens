@@ -257,7 +257,7 @@ describe('reset demo data', () => {
 
     expect(calls.filter((c) => c.url === '/api/demo/reset').map((c) => c.method)).toEqual(['POST'])
     expect(rows().map((r) => r.textContent)).toEqual(seedFour.map((r) => expect.stringContaining(r.merchant!)))
-    expect(screen.getByRole('status').textContent).toContain('Demo data restored')
+    expect(screen.getByText('Demo data restored.').getAttribute('role')).toBe('status')
   })
 
   it('a failed reset shows the message and keeps the list', async () => {
@@ -300,7 +300,7 @@ describe('a list retry during a reset (review task-09 S1)', () => {
     })
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(['GET /api/receipts', 'POST /api/demo/reset', 'GET /api/receipts'])
     expect(rows()).toHaveLength(4)
-    expect(screen.getByRole('status').textContent).toContain('Demo data restored')
+    expect(screen.getByText('Demo data restored.').getAttribute('role')).toBe('status')
     resetPanelSettled()
   })
 

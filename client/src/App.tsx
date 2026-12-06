@@ -50,23 +50,38 @@ export default function App() {
     return localPreview.current.url
   }
 
+  const mainRef = useRef<HTMLElement>(null)
+  // True when the user has put focus somewhere other than the reading screen (<main>), e.g. on a tab.
+  const focusMovedAway = () => {
+    const active = document.activeElement
+    return active !== null && active !== document.body && active !== mainRef.current
+  }
   // The view a scan result opened, so the focus effect can tell it from one the user asked for.
   const scanResultView = useRef<View | null>(null)
-  const showScanResult = (next: View) => {
+  // Said by a screen-reader-only live region when a scan result leaves focus where the user moved it, so they
+  // still learn the result is ready; empty otherwise, so a focused heading isn't announced twice.
+  const [announcement, setAnnouncement] = useState('')
+  const showScanResult = (next: View, said: string) => {
     scanResultView.current = next
+    setAnnouncement(focusMovedAway() ? said : '')
     setView(next)
   }
 
   const scan = (f: File) => {
     const preview = previewOf(f)
+    setAnnouncement('')
     setView({ name: 'scanning', file: f, preview })
     return runLatest(
       latest,
       () => api.scan(f),
-      (result) => showScanResult({ name: 'verify', scan: result, preview: api.imageUrl(result.imageId) }),
+      (result) =>
+        showScanResult(
+          { name: 'verify', scan: result, preview: api.imageUrl(result.imageId) },
+          'Receipt read. Check what was read.',
+        ),
       (e) => {
         const message = e instanceof ApiFailure ? e.message : 'Scanning failed. Try again.'
-        showScanResult({ name: 'failed', file: f, preview, message })
+        showScanResult({ name: 'failed', file: f, preview, message }, `Scanning failed. ${message}`)
       },
     )
   }
@@ -95,7 +110,6 @@ export default function App() {
   // Every view change after the first render moves focus to the new view's heading, so keyboard and screen-reader
   // users start at the top of the new screen. A failed scan has no heading: focus goes to its "Try again" button
   // (marked data-focus-on-view), else to <main>. A failed save keeps the view, so focus stays in the form.
-  const mainRef = useRef<HTMLElement>(null)
   // Compared by identity, not a "first run" flag, so StrictMode's double effect run doesn't count as a change.
   const focusedView = useRef(view)
   useEffect(() => {
@@ -105,10 +119,7 @@ export default function App() {
     if (!main) return
     // A scan result arrives on its own after 5–15 s: if the user has moved focus elsewhere meanwhile (say, to a
     // tab), leave it there. Focus still on <main> (where the reading screen put it), the body or nowhere moves on.
-    if (scanResultView.current === view) {
-      const active = document.activeElement
-      if (active !== null && active !== document.body && active !== main) return
-    }
+    if (scanResultView.current === view && focusMovedAway()) return
     const control = main.querySelector<HTMLElement>('[data-focus-on-view]')
     const target = main.querySelector<HTMLElement>('h1') ?? control ?? main
     // Only the heading or <main> need tabIndex -1; a button is focusable already and must stay in the tab order.
@@ -137,6 +148,9 @@ export default function App() {
         </nav>
       </header>
       <DemoNotice />
+      <p className="sr-only" role="status">
+        {announcement}
+      </p>
 
       <main ref={mainRef}>
         {view.name === 'start' && <Upload onFile={scan} onManual={() => go({ name: 'manual' })} />}

@@ -67,7 +67,7 @@ ReceiptLens is for anyone who keeps paper receipts and wants to know where the m
 - The full loop works on a phone on the live site: photograph, read, correct, save, dashboard.
 - **Money is exact.** Amounts are integer cents from the printed string to the dashboard, with exact sums.
 - **No made-up numbers from the app itself.** A blank total never counts as $0, other currencies are flagged instead of being silently converted, and nothing the AI reads is saved until a person has checked it. The AI can still guess, which is what the check screen is for.
-- **Over 580 automated tests** (555 server, 40 client screen tests), none of which call Gemini. Every task also passed an independent AI review.
+- **Over 580 automated tests** (555 server, 41 client screen tests), none of which call Gemini. Every task also passed an independent AI review.
 
 ## What we learned
 
