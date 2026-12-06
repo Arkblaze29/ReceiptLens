@@ -181,6 +181,24 @@ describe('focus on navigation', () => {
     expect(document.activeElement).toBe(save)
   })
 
+  it('leaves focus in a field the user moved to while the save was pending (review task-11 N2)', async () => {
+    render(<App />)
+    enterByHand()
+    const save = screen.getByRole('button', { name: 'Save receipt' })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Amount' }), { target: { value: '9.99' } })
+    save.focus()
+    fireEvent.click(save)
+    shop().focus()
+    fireEvent.change(shop(), { target: { value: 'Edited while saving' } })
+    await act(async () => {
+      held.save!.resolve(json(500, { error: { code: 'INTERNAL', message: 'Synthetic failure' } }))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    expect(screen.getByRole('alert').textContent).toContain('Synthetic failure')
+    expect(document.activeElement).toBe(shop())
+    expect(shop().value).toBe('Edited while saving')
+  })
+
   it('moves focus to "Try again" when a scan fails', async () => {
     render(<App />)
     chooseFile()

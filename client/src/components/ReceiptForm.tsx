@@ -50,10 +50,13 @@ export function ReceiptForm({ initial, warnings = [], photoUrl, submitLabel, onS
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<ApiFailure | null>(null)
   // The Save button is disabled while saving, so the browser drops its focus; after a failed save, give it back
-  // so keyboard users stay in the form (the error itself is announced by role="alert").
+  // so keyboard users stay in the form (the error itself is announced by role="alert"). Only when focus was lost
+  // or is still on Save: a field the user moved to while waiting keeps it (review task-11 N2).
   const submitButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    if (saveError && !saving) submitButton.current?.focus()
+    if (!saveError || saving) return
+    const active = document.activeElement
+    if (active === null || active === document.body || active === submitButton.current) submitButton.current?.focus()
   }, [saveError, saving])
   const check = checkDraft(draft)
   const { errors, totals } = check
