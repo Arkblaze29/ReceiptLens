@@ -41,10 +41,19 @@ describe('receipts list', () => {
     expect(c!.textContent).toContain('MYR 15.00')
   })
 
+  it('offers the receipts as a CSV download once there are some', async () => {
+    stubFetch({ 'GET /api/receipts': json(200, [kopi]) })
+    await openList()
+    const link = screen.getByRole('link', { name: 'Download CSV' }) as HTMLAnchorElement
+    expect(link.getAttribute('href')).toBe('/api/receipts.csv')
+    expect(link.hasAttribute('download')).toBe(true)
+  })
+
   it('empty state offers a scan', async () => {
     stubFetch({ 'GET /api/receipts': json(200, []) })
     await openList()
     expect(screen.getByText('No receipts yet — scan one.')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Download CSV' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Scan a receipt' }))
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Scan a receipt')
   })

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Receipt, ReceiptInput, ScanResult } from '../../shared/types'
 import { formatCents } from '../../shared/money'
 import { Dashboard } from './components/Dashboard'
@@ -85,6 +85,22 @@ export default function App() {
   }
   const open = (receipt: Receipt) => go({ name: 'detail', receipt })
 
+  // Every view change after the first render moves focus to the new view's heading (or to <main> when it has
+  // none), so keyboard and screen-reader users start at the top of the new screen. A failed save keeps the view,
+  // so focus stays in the form.
+  const mainRef = useRef<HTMLElement>(null)
+  // Compared by identity, not a "first run" flag, so StrictMode's double effect run doesn't count as a change.
+  const focusedView = useRef(view)
+  useEffect(() => {
+    if (focusedView.current === view) return
+    focusedView.current = view
+    const main = mainRef.current
+    if (!main) return
+    const target = main.querySelector<HTMLElement>('h1') ?? main
+    target.tabIndex = -1
+    target.focus()
+  }, [view])
+
   return (
     <div className="app">
       <header className="masthead">
@@ -107,7 +123,7 @@ export default function App() {
       </header>
       <DemoNotice />
 
-      <main>
+      <main ref={mainRef}>
         {view.name === 'start' && <Upload onFile={scan} onManual={() => go({ name: 'manual' })} />}
 
         {(view.name === 'scanning' || view.name === 'failed') && (

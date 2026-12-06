@@ -102,6 +102,14 @@ export function ReceiptList({ onOpen, onScan }: { onOpen: (r: Receipt) => void; 
           ))}
         </ul>
       )}
+      {loaded && 'receipts' in loaded && loaded.receipts.length > 0 && (
+        <p className="export">
+          <a className="btn" href={api.csvUrl} download>
+            Download CSV
+          </a>
+          <span className="muted">Every receipt, for a spreadsheet.</span>
+        </p>
+      )}
 
       <section className="reset" aria-labelledby="reset-title">
         <h2 id="reset-title" className="section-title">

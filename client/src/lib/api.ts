@@ -62,5 +62,7 @@ export const api = {
   deleteReceipt: (id: string) => request<void>('DELETE', `/api/receipts/${encodeURIComponent(id)}`),
   stats: (range: StatsRange) => request<Stats>('GET', `/api/stats?range=${encodeURIComponent(range)}`),
   resetDemo: () => request<Receipt[]>('POST', '/api/demo/reset'),
+  /** Every receipt as a spreadsheet file; a plain link downloads it, so no fetch is needed. */
+  csvUrl: '/api/receipts.csv',
   imageUrl: (imageId: string) => `/api/images/${encodeURIComponent(imageId)}`,
 }

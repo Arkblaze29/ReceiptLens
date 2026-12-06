@@ -1,5 +1,6 @@
 // Screen tests for review task-08 S1: a scan or save that finishes after the user moved on must not replace what
 // they are doing now. fetch is stubbed and held open by hand; no server, no Gemini.
+import { StrictMode } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../src/App'
@@ -123,5 +124,60 @@ describe('late results after navigation (review task-08 S1)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save receipt' }))
     await release('save', savedReceipt)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Receipt saved')
+  })
+})
+
+// Task 11 (carried from task-09): a view change moves focus to the new view's heading, so keyboard and
+// screen-reader users land at the top of what they asked for instead of on a button that may be gone.
+describe('focus on navigation', () => {
+  const h1 = () => screen.getByRole('heading', { level: 1 })
+
+  it("doesn't move focus on first load, even under StrictMode's double effect run", () => {
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    )
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it.each(['Receipts', 'Dashboard'])('moves focus to the %s heading after its tab is pressed', (tab) => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: tab }))
+    expect(h1().textContent).toBe(tab)
+    expect(document.activeElement).toBe(h1())
+  })
+
+  it('moves focus to the heading when the user goes back to the start', () => {
+    render(<App />)
+    enterByHand()
+    goHome()
+    expect(h1().textContent).toBe('Scan a receipt')
+    expect(document.activeElement).toBe(h1())
+  })
+
+  it('moves focus to the check screen heading when a scan finishes', async () => {
+    render(<App />)
+    chooseFile()
+    // The reading screen has no heading; focus goes to the main region, whose status line is announced.
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+    await release('scan', scanResult)
+    expect(h1().textContent).toBe('Check what was read')
+    expect(document.activeElement).toBe(h1())
+  })
+
+  it("doesn't take focus away from the form when a save fails", async () => {
+    render(<App />)
+    enterByHand()
+    const save = screen.getByRole('button', { name: 'Save receipt' })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Amount' }), { target: { value: '9.99' } })
+    save.focus()
+    fireEvent.click(save)
+    await act(async () => {
+      held.save!.resolve(json(500, { error: { code: 'INTERNAL', message: 'Synthetic failure' } }))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    expect(h1().textContent).toBe('Enter a receipt')
+    expect(document.activeElement).not.toBe(h1())
   })
 })

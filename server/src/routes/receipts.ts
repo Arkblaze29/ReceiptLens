@@ -6,6 +6,7 @@ import { ImageInUseError, type Store } from "../lib/store.js";
 import { IMAGE_ID_RE, imagePath } from "../lib/upload.js";
 import { parseReceiptInput } from "../lib/validate.js";
 import { computeStats, STATS_RANGES } from "../lib/stats.js";
+import { receiptsToCsv } from "../lib/csv.js";
 import type { ReceiptInput, StatsRange } from "../../../shared/types.js";
 
 const notFound = () => new HttpError(404, "NOT_FOUND", "No receipt with that id.");
@@ -104,6 +105,18 @@ export function receiptsRouter(deps: {
 
   router.get("/receipts", async (_req, res) => {
     res.json(await store.list());
+  });
+
+  /** Every receipt, newest first, as a spreadsheet download. Headers are set only once the store has answered. */
+  router.get("/receipts.csv", async (_req, res) => {
+    const csv = receiptsToCsv(await store.list());
+    res
+      .set({
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="receiptlens-receipts.csv"',
+        "Cache-Control": "no-store",
+      })
+      .send(csv);
   });
 
   router.get("/receipts/:id", async (req, res) => {
