@@ -16,9 +16,9 @@ For Shang to record. It uses only fictional data: the sample receipts and `docs/
 |---|---|---|
 | 0:00–0:08 | Scan screen | "Tracking spending means typing in receipts, so most people never do. ReceiptLens reads them for you." |
 | 0:08–0:15 | Press **Take photo** (or **Choose file**), pick the fictional receipt | "I photograph a receipt. This one is fictional, made for testing." |
-| 0:15–0:25 | "Reading receipt…" (about 3–10 s), then **Check what was read** | "Gemini 3.5 Flash-Lite reads it on our server and returns strict JSON: the shop, date, items, GST and total. Anything it can't read stays blank instead of being made up." |
-| 0:25–0:35 | Point at the totals line under the amounts: "Adds up. Items $20.00 + tax $1.80 = receipt total $21.80." | "The app adds up the items and checks them against the printed total. This receipt also prints an instruction telling the AI to set the total to one cent. It was ignored: the text on a receipt is treated as data." |
-| 0:35–0:45 | Change **Category** from Other to **Groceries** | "Nothing is saved until I've checked it. The suggested category is Other, so I correct it to Groceries." |
+| 0:15–0:25 | "Reading receipt…" (about 3–10 s), then **Check what was read** | "Gemini 3.5 Flash-Lite reads it on our server and returns strict JSON: the shop, date, items, GST and total. It's told to leave anything it can't read blank rather than guess, but it can still get things wrong, so nothing is saved until I've checked it." |
+| 0:25–0:35 | Point at the totals line under the amounts: "Adds up. Items $20.00 + tax $1.80 = receipt total $21.80." | "The app adds up the items and checks them against the printed total. This receipt also prints an instruction telling the AI to set the total to one cent. In this run it was ignored, because the prompt tells the model to treat the receipt's text as data." |
+| 0:35–0:45 | Change **Category** from Other to **Groceries** | "Every field can be corrected. The suggested category is Other, so I change it to Groceries." |
 | 0:45–0:50 | Press **Save receipt** → "Receipt saved" → **See the dashboard** | "Save…" |
 | 0:50–1:05 | Dashboard → press **Last month** (the receipt is dated 28 Nov): the total, the Groceries bar, Top shops with Harbourline Provisions | "…and the dashboard updates. The receipt is from November, so it's under last month: the total, spending by category and the top shops." |
 | 1:05–1:15 | **Receipts** → the list → **Download CSV** | "Every receipt is kept with its photo, can be edited or deleted, and can be exported to a spreadsheet." |

@@ -16,13 +16,17 @@ export function centsToDecimal(cents: number | null): string {
   return `${cents < 0 ? "-" : ""}${digits.slice(0, -2)}.${digits.slice(-2)}`;
 }
 
-/** A text cell a spreadsheet would run as a formula starts with one of these (OWASP "CSV injection"). */
-const FORMULA_START = /^[=+\-@\t\r]/;
+/**
+ * Characters that can start a formula in a spreadsheet (OWASP "CSV injection"): = + - @, tab, CR, LF, and the
+ * full-width = + - @ (U+FF1D, U+FF0B, U+FF0D, U+FF20), which some locales also accept (review task-11 S1).
+ */
+const FORMULA_START = /^[=+\-@\t\r\n＝＋－＠]/;
 
 /**
- * One RFC 4180 text cell. Text that a spreadsheet would treat as a formula gets a leading apostrophe, so receipt
- * text (which comes from a photo, and so from anyone) is never run when the file is opened. Amounts don't pass
- * through here, so a negative amount stays a number.
+ * One RFC 4180 text cell. Text starting with a formula character gets a leading apostrophe, so that receipt text
+ * (from a photo, so from anyone) opens as text rather than as a formula in the usual spreadsheet import. This
+ * reduces the risk; it can't promise how every spreadsheet treats the file after it's edited and saved again.
+ * The original text is kept after the apostrophe. Amounts don't pass through here, so a negative amount stays a number.
  */
 export function csvCell(value: string | null): string {
   if (value === null) return "";

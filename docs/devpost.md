@@ -21,8 +21,8 @@ Tracking spending means typing receipts in by hand, so most people don't, and th
 ReceiptLens is for anyone who keeps paper receipts and wants to know where the money went, without a spreadsheet session.
 
 1. **Photograph or upload a receipt** on a phone or a desktop.
-2. **Gemini reads it** and returns the shop, date, currency, line items, subtotal, GST, total and payment type as strict JSON. Anything it can't read comes back blank, never invented.
-3. **Check and correct.** Every field is editable. The app adds up the items and says whether they match the printed total, flags unreadable fields, and suggests a category you can change.
+2. **Gemini reads it** and returns the shop, date, currency, line items, subtotal, GST, total and payment type as strict JSON. It's told to leave anything it can't read blank rather than guess. It sometimes guesses anyway, which is why the next step exists.
+3. **Check and correct.** Nothing is saved until you've seen it, and every field is editable. The app adds up the items and says whether they match the printed total, flags unreadable fields, and suggests a category you can change.
 4. **Save** the receipt with its photo, then open, edit or delete it later.
 5. **The dashboard** shows this month, last month or all time: the total, the split by category, the top shops and the most recent receipts.
 6. **Export** every receipt to CSV for a spreadsheet.
@@ -40,7 +40,7 @@ ReceiptLens is for anyone who keeps paper receipts and wants to know where the m
   - runs a totals check (items, or items plus GST, against the printed total);
   - suggests the category itself from keywords.
 - **App:** React 19 + Vite + TypeScript on the client; Node 24 + Express 5 + TypeScript on the server; a JSON file store with atomic writes. It runs as one web service on Render.
-- **How the work was split:** Shang directed the project and made the decisions. **Claude Code (Claude Opus 5.5)** wrote the code, tests and docs. **Codex (Sol 6.1)** reviewed every task independently, and each task went back for fixes until Codex said it was ready to ship.
+- **How the work was split:** Shang directed the project and made the decisions. **Claude Code (Claude Opus 5.5)** wrote the code, tests and docs. **Codex (Sol 6.1)** reviewed every task independently. Tasks 00–10 each went back for fixes until Codex said they were ready to ship; the final task's review was still in progress when this was written.
 
 ## Representative input and output
 
@@ -66,8 +66,8 @@ ReceiptLens is for anyone who keeps paper receipts and wants to know where the m
 
 - The full loop works on a phone on the live site: photograph, read, correct, save, dashboard.
 - **Money is exact.** Amounts are integer cents from the printed string to the dashboard, with exact sums.
-- **No invented data.** Blank fields stay blank, blank totals never count as $0, and other currencies are flagged instead of being silently converted.
-- **Over 580 automated tests** (545 server, 37 client screen tests), none of which call Gemini. Every task also passed an independent AI review.
+- **No made-up numbers from the app itself.** A blank total never counts as $0, other currencies are flagged instead of being silently converted, and nothing the AI reads is saved until a person has checked it. The AI can still guess, which is what the check screen is for.
+- **Over 580 automated tests** (551 server, 37 client screen tests), none of which call Gemini. Tasks 00–10 also passed an independent AI review; the final task was still in review.
 
 ## What we learned
 
@@ -90,7 +90,9 @@ react, vite, typescript, node.js, express, google-gemini, @google/genai, zod, mu
 
 - **How the main feature was tested:**
   - 5 live scans on 3 Dec: 4 of Shang's own receipts (not published) and the fictional adversarial receipt.
-  - The extraction problems found were fixed and re-scanned the same day.
+  - We re-scanned the same day after changing the prompt and the server:
+    - **fixed:** GST listed as an item, a false subtotal warning on service-charge bills, and restaurants suggested as "Other";
+    - **still happening:** the guessed date, and misaligned promo lines, which now come back with blank prices so the check says "unknown".
   - A deliberately blurry fictional receipt was correctly refused as unreadable.
   - Unit and screen tests cover parsing, totals, normalising the model's output, the API and the screens.
   - The full loop was run on the live site, including from a phone.

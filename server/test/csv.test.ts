@@ -51,7 +51,11 @@ describe("csvCell", () => {
     expect(csvCell(value)).toBe(out);
   });
 
-  it.each(["=1+1", "+65 1234", "-2+3", "@SUM(A1)", "\tTab", "\rCR"])(
+  it.each([
+    "=1+1", "+65 1234", "-2+3", "@SUM(A1)", "\tTab", "\rCR", "\nLF",
+    // Full-width forms, which some spreadsheet locales also treat as formula starters (review task-11 S1).
+    "＝1+1", "＋65", "－2+3", "＠SUM(1)",
+  ])(
     "neutralises a text cell that a spreadsheet would run as a formula: %j",
     (value) => {
       const cell = csvCell(value);
@@ -131,6 +135,20 @@ describe("GET /api/receipts.csv", () => {
     const ids = (await store.list()).map((r) => r.id);
     expect(rows).toHaveLength(ids.length + 2);
     expect(rows.slice(1, -1).map((r) => r.split(",")[10])).toEqual(ids);
+  });
+
+  it("neutralises full-width formula starters saved through the API (review task-11 S1)", async () => {
+    const { app } = await setup();
+    const starters = ["＝1+1", "＋65", "－2+3", "＠SUM(1)"];
+    for (const merchant of starters) {
+      expect((await request(app).post("/api/receipts").send(input({ merchant, note: merchant }))).status).toBe(201);
+    }
+    const res = await request(app).get("/api/receipts.csv");
+    const cells = lines(res.text).flatMap((row) => row.split(","));
+    for (const value of starters) {
+      expect(cells.filter((c) => c === `'${value}`)).toHaveLength(2);
+      expect(cells).not.toContain(value);
+    }
   });
 
   it("includes a receipt saved a moment ago", async () => {

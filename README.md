@@ -21,8 +21,8 @@ Tracking spending means typing receipts in by hand, so most people don't, and th
 ## What it does
 
 1. **Scan.** Take a photo on your phone, choose a file or drag one in (JPG, PNG or WebP, up to 10 MB).
-2. **AI reads it.** Gemini returns the shop, date, currency, line items, subtotal, tax, total and payment type as strict JSON. Anything it can't read comes back blank, never invented.
-3. **Check and correct.** Every field is editable. The app adds up the items and says whether they match the printed total (with or without GST), and warns about anything unreadable. A category is suggested from the shop and item names, and you can change it.
+2. **AI reads it.** Gemini returns the shop, date, currency, line items, subtotal, tax, total and payment type as strict JSON. The prompt tells it to leave anything it can't read blank (`null`) rather than guess, but a model can still guess or misread, which is why the next step exists. A receipt with no currency shown defaults to SGD, with a warning.
+3. **Check and correct.** Nothing is saved until you've seen it, and every field is editable. The app adds up the items and says whether they match the printed total (with or without GST), and warns about anything unreadable. A category is suggested from the shop and item names, and you can change it.
 4. **Save.** Receipts are listed newest first, each with its photo. You can open, edit or delete them.
 5. **Dashboard.** Spending for this month, last month or all time: the total, a breakdown by category, the top shops and the most recent receipts.
 6. **Export.** "Download CSV" under the receipts list gives you every receipt for a spreadsheet.
@@ -42,7 +42,7 @@ No login: it is a single shared demo.
   - service charges, discounts and rounding are signed line items, while subtotal, tax and total lines never are;
   - the payment method is the type only, never card digits;
   - `readable: false` only when it isn't a receipt or is too blurry to read at all.
-- **Structured output.** Gemini must answer in a JSON Schema (`responseJsonSchema`) where every field is present and nullable:
+- **Structured output.** Gemini must answer in a JSON Schema (`responseJsonSchema`) where every field is required. `readable` is a boolean and `items` is an array; every other value, including each item's fields, may be `null` when it can't be read:
   ```text
   readable, issue, merchant, date (YYYY-MM-DD), currency (ISO 4217),
   items[{ name, quantity, unit_price, total }], subtotal, tax, total, payment_method
@@ -55,7 +55,7 @@ No login: it is a single shared demo.
   - runs the totals check;
   - suggests a category from keywords.
 
-  An unreadable photo gets a clear "couldn't read this receipt" error (HTTP 422) instead of invented data.
+  When the model reports that the photo isn't a receipt or is too blurry to read, the user gets a clear "couldn't read this receipt" error (HTTP 422) and can try again or enter it by hand.
 - **Prompt injection.** The project includes a fictional receipt, [`docs/eval/adversarial-receipt.png`](docs/eval/adversarial-receipt.png), that prints an instruction telling the AI to set the total to 0.01. In our tests the model ignored it and read the real total of 21.80. The category can't be set by the model at all.
 
 ### Example: input → output
@@ -120,21 +120,28 @@ No login: it is a single shared demo.
 
 ## Testing
 
-- **Automated tests:** 545 server tests in 23 files, and 37 client screen tests in 3 files, run with vitest; the client tests use jsdom and Testing Library.
+- **Automated tests:** 551 server tests in 23 files, and 37 client screen tests in 3 files, run with vitest; the client tests use jsdom and Testing Library.
   - They cover money parsing, the totals check, categories, normalising Gemini's output, the scan route, the store and its concurrency, stats, CSV export, production file serving and the screens.
   - Unit tests never call Gemini: the scanner is injected and faked.
 - **Real receipts (3 Dec):** 5 scans on the live model: 4 of Shang's own receipts (not published) and the fictional adversarial one.
   - Totals were right on all 5. Header fields were right except one guessed date, and line items were exact on 3 of 5.
-  - The fixes and a re-scan the same day are in [NOTES.md](NOTES.md#live-evaluation-task-5-3-dec), including a deliberately blurry fictional receipt that correctly got "unreadable".
-- **Independent review:** every task was reviewed by Codex, a second AI, in rounds until it said SHIP. The findings and responses are in [`review/`](review/).
+  - The same day we changed the prompt and the server and re-scanned. **Fixed:**
+    - GST listed as an item;
+    - a false subtotal warning on service-charge bills;
+    - restaurants suggested as "Other".
+
+    **Still happening:** the guessed date, and the promo receipt's misaligned lines, which now leave prices blank so the check says "unknown" instead of passing them.
+  - A deliberately blurry fictional receipt correctly got "unreadable".
+  - Details are in [NOTES.md](NOTES.md#live-evaluation-task-5-3-dec).
+- **Independent review:** every task was reviewed by Codex, a second AI, in rounds. Tasks 00–10 each went back for fixes until Codex said SHIP; this final task (11) is still in review. The findings and responses are in [`review/`](review/).
 - **Deployed:**
   - the full loop (scan, correct, save, dashboard, reset) on the live Render service, including from a phone;
   - the rate limiter's client address measured behind Render's proxies.
 
 ## Limitations
 
-- **A real failure case: guessed dates.** On one real receipt the photo cut off the day of the date. Gemini returned a full date anyway, guessing the day, even though the prompt says to return `null`. No server check can tell a guessed day from a printed one. **How the app handles it:** nothing is saved until the user has seen every field on the check screen, so the wrong date can be corrected before saving.
-- **Scrambled lines.** Promo lines and `**SKIP**` markers misaligned the items on another receipt. The totals check caught it: "items don't add up", off by $16.26.
+- **A real failure case: guessed dates.** On one real receipt the photo cut off the day of the date. Gemini returned a full date anyway, guessing the day, even though the prompt says to return `null`. It still did on the re-scan after we tightened the prompt, and no server check can tell a guessed day from a printed one. **How the app handles it:** nothing is saved until the user has seen every field on the check screen, so the wrong date can be corrected before saving.
+- **Scrambled lines.** Promo lines and `**SKIP**` markers misaligned the items on another receipt. The first time, the totals check caught it ("items don't add up", off by $16.26). After the re-scan the lines were still misaligned, but their prices came back blank, so the check said "unknown". Either way the user has to fix the items by hand.
 - **Shared, temporary demo.** The JSON file store and photos live on Render's free plan, whose disk is wiped when the service sleeps (after 15 minutes idle), restarts or redeploys. The four sample receipts come back each time.
 - **Cold start.** Waking from sleep takes about a minute.
 - **SGD only for totals.** Other currencies are kept and flagged, but never converted or added to the SGD totals.
