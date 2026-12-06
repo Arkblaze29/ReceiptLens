@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Receipt } from '../../../shared/types'
 import { api, ApiFailure } from '../lib/api'
 import { amountText, formatDay } from '../lib/display'
@@ -37,6 +37,21 @@ export function ReceiptList({ onOpen, onScan }: { onOpen: (r: Receipt) => void; 
   const [attempt, setAttempt] = useState(0)
   const [reset, setReset] = useState<'idle' | 'confirm' | 'running' | 'done' | { error: string }>('idle')
 
+  // Opening, cancelling or finishing the reset removes the button that was pressed (or disables it); when that
+  // leaves focus nowhere, put it on the control now in its place: Cancel (not the destructive one) while the
+  // confirm is open, else "Reset demo data". A no-op on first render and when focus is still somewhere useful.
+  const heading = useRef<HTMLHeadingElement>(null)
+  const resetButton = useRef<HTMLButtonElement>(null)
+  const cancelButton = useRef<HTMLButtonElement>(null)
+  const shownReset = useRef(reset)
+  useEffect(() => {
+    if (shownReset.current === reset) return
+    shownReset.current = reset
+    const active = document.activeElement
+    if (reset === 'running' || (active !== null && active !== document.body)) return
+    ;(reset === 'confirm' ? cancelButton : resetButton).current?.focus()
+  }, [reset])
+
   useEffect(() => {
     void runLatest(
       latest,
@@ -69,7 +84,9 @@ export function ReceiptList({ onOpen, onScan }: { onOpen: (r: Receipt) => void; 
 
   return (
     <section className="list">
-      <h1 className="page-title">Receipts</h1>
+      <h1 ref={heading} className="page-title" tabIndex={-1}>
+        Receipts
+      </h1>
 
       {loaded === null && <p className="muted">Loading receipts…</p>}
       {loaded && 'error' in loaded && (
@@ -79,6 +96,8 @@ export function ReceiptList({ onOpen, onScan }: { onOpen: (r: Receipt) => void; 
             type="button"
             className="btn"
             onClick={() => {
+              // This button goes while the list reloads; move focus to the heading first so it isn't lost.
+              heading.current?.focus()
               setLoaded(null)
               setAttempt((n) => n + 1)
             }}
@@ -122,7 +141,13 @@ export function ReceiptList({ onOpen, onScan }: { onOpen: (r: Receipt) => void; 
               <button type="button" className="btn btn--danger" disabled={reset === 'running'} onClick={runReset}>
                 {reset === 'running' ? 'Resetting…' : 'Yes, reset'}
               </button>
-              <button type="button" className="btn btn--quiet" disabled={reset === 'running'} onClick={() => setReset('idle')}>
+              <button
+                ref={cancelButton}
+                type="button"
+                className="btn btn--quiet"
+                disabled={reset === 'running'}
+                onClick={() => setReset('idle')}
+              >
                 Cancel
               </button>
             </div>
@@ -130,7 +155,7 @@ export function ReceiptList({ onOpen, onScan }: { onOpen: (r: Receipt) => void; 
         ) : (
           <>
             <p className="muted">Deletes all receipts and restores the 4 sample receipts.</p>
-            <button type="button" className="btn" onClick={() => setReset('confirm')}>
+            <button ref={resetButton} type="button" className="btn" onClick={() => setReset('confirm')}>
               Reset demo data
             </button>
           </>

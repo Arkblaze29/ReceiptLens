@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatCents } from '../../../shared/money'
 import type { Receipt } from '../../../shared/types'
 import { api, ApiFailure } from '../lib/api'
@@ -18,6 +18,18 @@ export function ReceiptDetail({ receipt: r, onEdit, onDelete, onBack }: ReceiptD
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [photoMissing, setPhotoMissing] = useState(false)
+  // Opening or closing the delete confirm removes the button that was pressed; when that leaves focus nowhere,
+  // put it on the control that took its place: "Keep it" (not the destructive one) or Delete. Also after a failed
+  // delete, whose buttons were disabled. A no-op on first render and when focus is still somewhere useful.
+  const deleteButton = useRef<HTMLButtonElement>(null)
+  const keepButton = useRef<HTMLButtonElement>(null)
+  const shownConfirming = useRef(confirming)
+  useEffect(() => {
+    if (shownConfirming.current === confirming) return
+    shownConfirming.current = confirming
+    const active = document.activeElement
+    if (active === null || active === document.body) (confirming ? keepButton : deleteButton).current?.focus()
+  }, [confirming])
   const money = (cents: number | null) => (cents === null ? '—' : formatCents(cents, r.currency))
 
   const remove = async () => {
@@ -130,7 +142,7 @@ export function ReceiptDetail({ receipt: r, onEdit, onDelete, onBack }: ReceiptD
             <button type="button" className="btn btn--danger" disabled={deleting} onClick={() => void remove()}>
               {deleting ? 'Deleting…' : 'Yes, delete'}
             </button>
-            <button type="button" className="btn btn--quiet" disabled={deleting} onClick={() => setConfirming(false)}>
+            <button ref={keepButton} type="button" className="btn btn--quiet" disabled={deleting} onClick={() => setConfirming(false)}>
               Keep it
             </button>
           </div>
@@ -140,7 +152,7 @@ export function ReceiptDetail({ receipt: r, onEdit, onDelete, onBack }: ReceiptD
           <button type="button" className="btn btn--primary" onClick={onEdit}>
             Edit
           </button>
-          <button type="button" className="btn" onClick={() => setConfirming(true)}>
+          <button ref={deleteButton} type="button" className="btn" onClick={() => setConfirming(true)}>
             Delete
           </button>
         </div>

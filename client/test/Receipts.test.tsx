@@ -274,6 +274,82 @@ describe('reset demo data', () => {
   })
 })
 
+// Pressing a button that then disappears must not leave keyboard focus nowhere (Claude Code review, Task 11).
+describe('focus stays in place when a pressed button goes', () => {
+  const press = (name: string) => {
+    const button = screen.getByRole('button', { name })
+    button.focus()
+    fireEvent.click(button)
+  }
+  const focused = () => document.activeElement
+
+  it('delete confirm: Delete → "Keep it", "Keep it" → Delete, and a failed delete → Delete', async () => {
+    stubFetch({
+      'GET /api/receipts': json(200, [kopi]),
+      [`DELETE /api/receipts/${kopi.id}`]: json(404, { error: { code: 'NOT_FOUND', message: 'No receipt with that id.' } }),
+    })
+    await openList()
+    fireEvent.click(rows()[0]!)
+    press('Delete')
+    expect(focused()).toBe(screen.getByRole('button', { name: 'Keep it' }))
+    press('Keep it')
+    expect(focused()).toBe(screen.getByRole('button', { name: 'Delete' }))
+    press('Delete')
+    press('Yes, delete')
+    await flush()
+    expect(screen.getByRole('alert').textContent).toContain('No receipt with that id.')
+    expect(focused()).toBe(screen.getByRole('button', { name: 'Delete' }))
+  })
+
+  it('demo reset: open → Cancel, Cancel → "Reset demo data", and a finished reset → "Reset demo data"', async () => {
+    stubFetch({ 'GET /api/receipts': json(200, [kopi]), 'POST /api/demo/reset': json(200, seedFour) })
+    await openList()
+    press('Reset demo data')
+    expect(focused()).toBe(screen.getByRole('button', { name: 'Cancel' }))
+    press('Cancel')
+    expect(focused()).toBe(screen.getByRole('button', { name: 'Reset demo data' }))
+    press('Reset demo data')
+    press('Yes, reset')
+    await flush()
+    expect(screen.getByText('Demo data restored.')).toBeTruthy()
+    expect(focused()).toBe(screen.getByRole('button', { name: 'Reset demo data' }))
+  })
+
+  it('list "Try again" → the Receipts heading', async () => {
+    stubFetch({
+      'GET /api/receipts': [json(500, { error: { code: 'INTERNAL', message: 'Something went wrong.' } }), json(200, [kopi])],
+    })
+    await openList()
+    press('Try again')
+    expect(focused()).toBe(screen.getByRole('heading', { level: 1, name: 'Receipts' }))
+    await flush()
+    expect(rows()).toHaveLength(1)
+  })
+
+  it('removing an item row → the next row, else the previous row, else "Add item"; bulk removal → "Add item"', () => {
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: /Enter a receipt by hand/ }))
+    const add = screen.getByRole('button', { name: 'Add item' })
+    fireEvent.click(add)
+    fireEvent.click(add)
+    const names = () => screen.getAllByRole('textbox', { name: 'Item' }) as HTMLInputElement[]
+    names().forEach((input, i) => fireEvent.change(input, { target: { value: `Row ${i + 1}` } }))
+    expect(names()).toHaveLength(3)
+    press('Remove Row 1')
+    expect(focused()).toBe(names()[0])
+    expect(names()[0]!.value).toBe('Row 2')
+    press('Remove Row 3')
+    expect(focused()).toBe(names()[0])
+    press('Remove Row 2')
+    expect(focused()).toBe(screen.getByRole('button', { name: 'Add item' }))
+
+    fireEvent.click(add)
+    fireEvent.click(add)
+    press('Remove the 2 rows with no amount')
+    expect(focused()).toBe(screen.getByRole('button', { name: 'Add item' }))
+  })
+})
+
 describe('a list retry during a reset (review task-09 S1)', () => {
   const fail = json(500, { error: { code: 'INTERNAL', message: 'Something went wrong.' } })
   const resetPanelSettled = () => {

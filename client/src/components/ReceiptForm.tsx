@@ -53,6 +53,7 @@ export function ReceiptForm({ initial, warnings = [], photoUrl, submitLabel, onS
   // so keyboard users stay in the form (the error itself is announced by role="alert"). Only when focus was lost
   // or is still on Save: a field the user moved to while waiting keeps it (review task-11 N2).
   const submitButton = useRef<HTMLButtonElement>(null)
+  const addItemButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!saveError || saving) return
     const active = document.activeElement
@@ -177,7 +178,15 @@ export function ReceiptForm({ initial, warnings = [], photoUrl, submitLabel, onS
           <legend>Items</legend>
           {errors.items && <p className="field__error">{errors.items}</p>}
           {unpriced > 1 && (
-            <button type="button" className="btn btn--quiet" onClick={() => setDraft(withoutUnpricedItems)}>
+            <button
+              type="button"
+              className="btn btn--quiet"
+              onClick={() => {
+                // This button goes with the rows; move focus to "Add item" first so it isn't lost.
+                addItemButton.current?.focus()
+                setDraft(withoutUnpricedItems)
+              }}
+            >
               Remove the {unpriced} rows with no amount
             </button>
           )}
@@ -208,13 +217,25 @@ export function ReceiptForm({ initial, warnings = [], photoUrl, submitLabel, onS
                 type="button"
                 className="item__remove"
                 aria-label={`Remove ${it.name || `item ${i + 1}`}`}
-                onClick={() => setDraft((d) => ({ ...d, items: d.items.filter((_, j) => j !== i) }))}
+                onClick={(e) => {
+                  // The row goes with this button; move focus first so it isn't lost: to the next row's first
+                  // field, else the previous row's, else "Add item".
+                  const row = e.currentTarget.closest('.item')
+                  const next = [row?.nextElementSibling, row?.previousElementSibling].find((el) => el?.matches('.item'))
+                  ;(next?.querySelector<HTMLElement>('input') ?? addItemButton.current)?.focus()
+                  setDraft((d) => ({ ...d, items: d.items.filter((_, j) => j !== i) }))
+                }}
               >
                 Remove
               </button>
             </div>
           ))}
-          <button type="button" className="btn btn--quiet" onClick={() => setDraft((d) => ({ ...d, items: [...d.items, blankItem()] }))}>
+          <button
+            ref={addItemButton}
+            type="button"
+            className="btn btn--quiet"
+            onClick={() => setDraft((d) => ({ ...d, items: [...d.items, blankItem()] }))}
+          >
             Add item
           </button>
           <p className="items__tip">Each row needs only an amount. Discounts and rounding down are negative, like -2.00.</p>
