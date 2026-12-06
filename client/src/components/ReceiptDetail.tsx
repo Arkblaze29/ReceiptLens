@@ -18,11 +18,12 @@ export function ReceiptDetail({ receipt: r, onEdit, onDelete, onBack }: ReceiptD
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [photoMissing, setPhotoMissing] = useState(false)
+  // Where focus goes if the photo control disappears while it holds focus (the image's onError, review task-11 N4).
+  const heading = useRef<HTMLHeadingElement>(null)
   // Opening or closing the delete confirm removes the button that was pressed; when that leaves focus nowhere,
   // put it on the control that took its place: "Keep it" (not the destructive one) or Delete. Also after a failed
   // delete, whose buttons were disabled. A no-op on first render and when focus is still somewhere useful.
   const deleteButton = useRef<HTMLButtonElement>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
   const keepButton = useRef<HTMLButtonElement>(null)
   const shownConfirming = useRef(confirming)
   useEffect(() => {
