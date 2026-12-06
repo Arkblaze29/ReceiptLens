@@ -22,6 +22,7 @@ export function ReceiptDetail({ receipt: r, onEdit, onDelete, onBack }: ReceiptD
   // put it on the control that took its place: "Keep it" (not the destructive one) or Delete. Also after a failed
   // delete, whose buttons were disabled. A no-op on first render and when focus is still somewhere useful.
   const deleteButton = useRef<HTMLButtonElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const keepButton = useRef<HTMLButtonElement>(null)
   const shownConfirming = useRef(confirming)
   useEffect(() => {
@@ -50,7 +51,9 @@ export function ReceiptDetail({ receipt: r, onEdit, onDelete, onBack }: ReceiptD
       <button type="button" className="link" onClick={onBack}>
         ← All receipts
       </button>
-      <h1 className="page-title">{r.merchant ?? 'Receipt'}</h1>
+      <h1 ref={heading} className="page-title" tabIndex={-1}>
+        {r.merchant ?? 'Receipt'}
+      </h1>
 
       {r.imageId &&
         (photoMissing ? (
@@ -58,7 +61,16 @@ export function ReceiptDetail({ receipt: r, onEdit, onDelete, onBack }: ReceiptD
         ) : (
           <details className="verify__photo">
             <summary>Show the photo</summary>
-            <img src={api.imageUrl(r.imageId)} alt="The receipt photo" onError={() => setPhotoMissing(true)} />
+            <img
+              src={api.imageUrl(r.imageId)}
+              alt="The receipt photo"
+              onError={(e) => {
+                // The whole "Show the photo" control goes when the photo can't load; if it held focus, move focus
+                // to the heading first so it isn't lost (review task-11 N4). Focus elsewhere is left alone.
+                if (e.currentTarget.closest('details')?.contains(document.activeElement)) heading.current?.focus()
+                setPhotoMissing(true)
+              }}
+            />
           </details>
         ))}
 

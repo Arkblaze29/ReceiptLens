@@ -301,6 +301,18 @@ describe('focus stays in place when a pressed button goes', () => {
     expect(focused()).toBe(screen.getByRole('button', { name: 'Delete' }))
   })
 
+  it('a photo that fails to load while "Show the photo" has focus → the receipt heading (review task-11 N4)', async () => {
+    stubFetch({ 'GET /api/receipts': json(200, [kopi]) })
+    await openList()
+    fireEvent.click(rows()[0]!)
+    const summary = screen.getByText('Show the photo')
+    summary.focus()
+    expect(focused()).toBe(summary)
+    fireEvent.error(screen.getByAltText('The receipt photo'))
+    expect(screen.getByText('The photo is no longer available.')).toBeTruthy()
+    expect(focused()).toBe(screen.getByRole('heading', { level: 1, name: 'Kopi Corner (Demo)' }))
+  })
+
   it('demo reset: open → Cancel, Cancel → "Reset demo data", and a finished reset → "Reset demo data"', async () => {
     stubFetch({ 'GET /api/receipts': json(200, [kopi]), 'POST /api/demo/reset': json(200, seedFour) })
     await openList()
