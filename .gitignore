@@ -24,6 +24,13 @@ CODEX_HANDOFF.md
 .claude/
 AI OpenBuild - *.md
 
+# Demo video work and submission drafts: local only (Shang, 7 Dec 2026)
+video/
+VC/
+.playwright-mcp/
+docs/demo-script.md
+docs/devpost.md
+
 # OS / editor
 .DS_Store
 Thumbs.db
