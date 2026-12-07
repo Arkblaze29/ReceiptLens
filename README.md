@@ -4,6 +4,7 @@ Photograph a receipt, let AI read it, fix anything it got wrong, and see where y
 
 - **Live demo:** https://receiptlens-us.onrender.com (free Render service: the first visit after a quiet spell takes about a minute to wake up)
 - **Repository:** https://github.com/Arkblaze29/ReceiptLens
+- **Demo video:** https://youtu.be/9GSskLwDzI0 (82 s)
 - Built for the [AI OpenBuild](https://ai-openbuild.devpost.com/) hackathon on Devpost.
 
 > **Shared public demo.** Everyone using the live link sees the same receipts. Please don't upload personal receipts. Data resets whenever the server sleeps, restarts or redeploys.
@@ -193,7 +194,7 @@ npm test
 **Shang Wei**, solo entrant: product direction, decisions and review.
 
 ### AI used to build it
-- **Claude Code** (Anthropic) wrote the code, tests and docs under Shang's direction. Model: Claude Opus 5.5, in every session.
+- **Claude Code** (Anthropic) wrote the code, tests and docs under Shang's direction. It also recorded and edited the demo video: it drove the live site with Playwright to record the screen, then cut it and added captions with ffmpeg. The voice-over is Shang's. Model: Claude Opus 5.5, in every session.
 - **Codex** (OpenAI) independently reviewed every task. Model: Sol 6.1, in every review.
 - **In the app:** Google Gemini `gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as the fallback.
 
@@ -204,6 +205,7 @@ npm test
   - **3 Dec:** Gemini extraction, the scan endpoint, the real-receipt evaluation, the store, stats and the scan-and-check screens (22 commits).
   - **4 Dec:** list, detail and dashboard screens, production serving and the Render deploy (10 commits).
   - **6 Dec:** focus handling, CSV export and these docs.
+  - **7 Dec:** the last Task 11 focus fixes and review rounds, the demo video and the final pre-submission audit.
 
 ### Open-source components
 Direct dependencies, with licences read from each installed package's `package.json`:
